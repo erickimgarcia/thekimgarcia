@@ -1,0 +1,123 @@
+{
+  "character": "enzo",
+  "costume": "travel",
+  "canvas": {
+    "w": 384,
+    "h": 384
+  },
+  "anchor": {
+    "x": 192,
+    "y": 376
+  },
+  "animations": {
+    "boat_ride": {
+      "frames": [
+        "boat_ride_01",
+        "boat_ride_02"
+      ],
+      "fps": 4,
+      "loop": true
+    },
+    "ski_ride": {
+      "frames": [
+        "ski_ride_01",
+        "ski_ride_02"
+      ],
+      "fps": 4,
+      "loop": true
+    },
+    "bike_ride": {
+      "frames": [
+        "bike_ride_01",
+        "bike_ride_02"
+      ],
+      "fps": 8,
+      "loop": true
+    }
+  },
+  "atlas": {
+    "w": 508,
+    "h": 1038
+  },
+  "frames": {
+    "boat_ride_01": {
+      "name": "boat_ride_01",
+      "x": 0,
+      "y": 0,
+      "w": 213,
+      "h": 331,
+      "ox": -104,
+      "oy": -328,
+      "source_anchor": {
+        "x": 192,
+        "y": 376
+      }
+    },
+    "boat_ride_02": {
+      "name": "boat_ride_02",
+      "x": 215,
+      "y": 0,
+      "w": 225,
+      "h": 325,
+      "ox": -119,
+      "oy": -325,
+      "source_anchor": {
+        "x": 192,
+        "y": 376
+      }
+    },
+    "ski_ride_01": {
+      "name": "ski_ride_01",
+      "x": 0,
+      "y": 333,
+      "w": 244,
+      "h": 333,
+      "ox": -123,
+      "oy": -332,
+      "source_anchor": {
+        "x": 192,
+        "y": 376
+      }
+    },
+    "ski_ride_02": {
+      "name": "ski_ride_02",
+      "x": 246,
+      "y": 333,
+      "w": 262,
+      "h": 342,
+      "ox": -133,
+      "oy": -338,
+      "source_anchor": {
+        "x": 192,
+        "y": 376
+      }
+    },
+    "bike_ride_01": {
+      "name": "bike_ride_01",
+      "x": 0,
+      "y": 677,
+      "w": 166,
+      "h": 361,
+      "ox": -87,
+      "oy": -359,
+      "source_anchor": {
+        "x": 192,
+        "y": 376
+      }
+    },
+    "bike_ride_02": {
+      "name": "bike_ride_02",
+      "x": 168,
+      "y": 677,
+      "w": 166,
+      "h": 361,
+      "ox": -83,
+      "oy": -359,
+      "source_anchor": {
+        "x": 192,
+        "y": 376
+      }
+    }
+  },
+  "version": 1
+}
