@@ -74,8 +74,8 @@ const Game = (() => {
   }
 
   G.loadImage = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('image ' + src.slice(0, 40))); i.src = src; });
-  G.src = name => (window.INLINE && window.INLINE[name]) || ('assets/' + name);
-  G.loadJSON = async name => (window.INLINE_JSON && window.INLINE_JSON[name]) || (await (await fetch('assets/' + name)).json());
+  G.src = name => (window.INLINE && window.INLINE[name]) || (name);
+  G.loadJSON = async name => (window.INLINE_JSON && window.INLINE_JSON[name]) || (await (await fetch(name)).json());
 
   G.start = function (scene) {
     G.scene = scene;
