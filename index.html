@@ -50,6 +50,7 @@ const Game = (() => {
     });
     cv.addEventListener('pointermove', e => { const p = pos(e); G.hover = p; if (G.ptr.has(e.pointerId)) G.ptr.set(e.pointerId, p); });
     const up = e => { G.ptr.delete(e.pointerId); };
+    cv.addEventListener('touchend', () => Sfx.unlock(), { passive: true }); cv.addEventListener('click', () => Sfx.unlock());
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
     addEventListener('keydown', e => { G.keys[e.code] = true; if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault(); Sfx.unlock(); if (e.code === 'KeyP' || e.code === 'Escape') { G.paused = !G.paused; G.keys = {}; return; } if (G.paused) { G.paused = false; return; } if (G.scene && G.scene.key) G.scene.key(e.code); });
     addEventListener('keyup', e => { G.keys[e.code] = false; });
@@ -109,8 +110,8 @@ const Sfx = (() => {
   let ac = null;
   const S = {};
   S.unlock = () => {
-    if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
-    try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ac = null; }
+    if (ac) { if (ac.state !== 'running') { try { ac.resume(); } catch (e) { } } return; }
+    try { ac = new (window.AudioContext || window.webkitAudioContext)(); const b = ac.createBuffer(1, 1, 22050), n = ac.createBufferSource(); n.buffer = b; n.connect(ac.destination); n.start(0); } catch (e) { ac = null; }
   };
   function tone(f0, f1, dur, type, vol, delay) {
     if (!ac || Game.muted) return;
@@ -142,6 +143,19 @@ const Sfx = (() => {
   S.sizzle = () => { noise(0.7, 'highpass', 3500, 5000, 0.2); noise(0.5, 'bandpass', 2500, 3500, 0.15, 0.1, 1); };
   /* rain: looping filtered noise, kept alive by calling S.rain(true) every frame; it fades out by itself when the calls stop */
   let rainN = null, rainSeen = 0, rainTimer = 0;
+  let rideN = null, rideSeen = 0, rideTimer = null, lastTick = 0;
+  S.ride = (v, kind) => {   // continuous sound while racing: water / ski swoosh / bike wind + chain ticks; v 0..1 is the speed. Stops by itself when it is not called any more
+    if (!ac || Game.muted) return; rideSeen = performance.now(); v = Math.max(0, Math.min(1, v || 0));
+    if (!rideN) {
+      const len = ac.sampleRate * 2, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); src.buffer = buf; src.loop = true; f.type = 'bandpass'; f.Q.value = 0.8; g.gain.value = 0.0001; src.connect(f); f.connect(g); g.connect(ac.destination); src.start();
+      rideN = { src, f, g };
+      rideTimer = setInterval(() => { if (performance.now() - rideSeen > 400 || Game.muted) { const r = rideN; rideN = null; clearInterval(rideTimer); try { r.g.gain.cancelScheduledValues(ac.currentTime); r.g.gain.setValueAtTime(r.g.gain.value, ac.currentTime); r.g.gain.linearRampToValueAtTime(0.0001, ac.currentTime + 0.4); r.src.stop(ac.currentTime + 0.5); } catch (e) { } } }, 150);
+    }
+    const t = ac.currentTime, hz = kind === 'bike' ? 450 + 600 * v : kind === 'water' ? 350 + 700 * v : 900 + 1800 * v;
+    rideN.g.gain.setTargetAtTime(0.03 + 0.16 * v, t, 0.15); rideN.f.frequency.setTargetAtTime(hz, t, 0.15);
+    if (kind === 'bike') { const n = performance.now(); if (n - lastTick > 460 - 320 * v) { lastTick = n; tone(1500, 900, 0.025, 'square', 0.035); } }
+  };
   S.rain = on => {
     if (!ac || !on || Game.muted) return;
     rainSeen = performance.now();
@@ -278,7 +292,7 @@ const STR = {
     ca: 'Ai, no! El pal ha relliscat!', en: 'Oh no, the stick slipped!', ko: '앗, 막대기가 미끄러졌어요!', sv: 'Hoppsan! Pinnen halkade!'
   },
   wake1: {
-    ca: 'Ai! Ja m\'he desperat i tinc ganes de cagar! Però ostres! Mireu! La Mamí i el Haraboji han perdut la memòria!',
+    ca: 'Ai! Ja m\'he despertat i tinc ganes de cagar! Però ostres! Mireu! La Mamí i el Haraboji han perdut la memòria!',
     en: 'Ouch! I\'m awake and I need to poop! But wow! Look! Mamí and Haraboji have lost their memory!',
     ko: '아야! 나 깼어요, 그리고 똥이 마려워요! 그런데 세상에! 보세요! Mamí와 Haraboji가 기억을 잃었어요!',
     sv: 'Aj! Nu har jag vaknat och måste bajsa! Men oj då! Titta! Mamí och Haraboji har tappat minnet!'
@@ -559,7 +573,7 @@ class Prologue {
     
     yield this.tween(2.2, p => { this.portalT = p; this.zoomP = p * p * (3 - 2 * p); });
     this.zoomP = 0;
-    this.mode = 'map'; this.dimTarget = 0.35; this.mapT = 0; Sfx.pop();
+    this.mode = 'map'; this.dimTarget = 0.35; this.mapT = 0; Sfx.pop(); mapImg('cat3_mataro'); mapImg('cat2_arenys');
     yield this.tween(1.2, p => { this.mapT = p; });
     yield* this.say('tio', 'tioGo', 'joy');
   }
@@ -926,7 +940,9 @@ class Prologue {
   drawMap(ctx) {   // Mamí's route: the map of Catalonia with a pin on the clinic town; Haraboji's route keeps a placeholder until his map exists
     const p = this.mapT || 0, J = JOBS[this.routeId || 'mami'];
     this.panel(ctx, 200, 150, 880, 480, 36, '#f5e3b8', '#e6c98a', '#b3301c');
-    if (typeof drawCatMap === 'function') {   // Mamí: the clinic in Mataró; Haraboji: the Taekwondo gym in Arenys de Munt
+    const mm = (this.routeId || 'mami') === 'mami', pm = mm ? 'cat3_mataro' : 'cat2_arenys', BCN = Game.lang === 'ko' ? '바르셀로나' : 'Barcelona';
+    if (typeof drawCatImg === 'function' && drawCatImg(ctx, pm, 227, 155, 826, { hi: mm ? 'mataro' : 'arenys', t: this.t, lab: Math.min(1, p), labels: mm ? [['barcelona', BCN, 'r'], ['mataro', 'Mataró', 'r']] : [['arenys', 'Arenys de Munt', 'r'], ['mataro', 'Mataró', 'r'], ['barcelona', BCN, 'r']] })) {   // Eric's painted maps
+    } else if (typeof drawCatMap === 'function') {   // Mamí: the clinic in Mataró; Haraboji: the Taekwondo gym in Arenys de Munt
       drawCatMap(ctx, 215, 165, 850, 450, { zoom: 1, t: this.t, icons: this.A.icons, pins: [(this.routeId || 'mami') === 'mami' ? { p: 'mataro', col: '#e5573a', drop: p, icon: 'dental_clinic' } : { p: 'arenys', col: '#e5573a', drop: p, icon: 'taekwondo_gym' }] });
     } else {
       ctx.save(); ctx.beginPath(); rr(ctx, 215, 165, 850, 450, 28); ctx.clip();
@@ -938,7 +954,7 @@ class Prologue {
       ctx.fillStyle = '#e5573a'; ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(px, py - 34, 26, Math.PI * 0.85, Math.PI * 2.15); ctx.lineTo(px, py + 6); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#fff3da'; ctx.beginPath(); ctx.arc(px, py - 36, 10, 0, 6.3); ctx.fill();
     }
-    this.ribbon(ctx, 640, 550, 520, 64, '#e5573a', '#a8281a', T(J.stop), 32);
+    this.ribbon(ctx, 640, 604, 520, 58, '#e5573a', '#a8281a', T(J.stop), 30);
   }
   drawEnd(ctx) {
     this.pickActors.forEach(a => a.draw(ctx));
@@ -2421,8 +2437,8 @@ mixUI(M3Intro);
 class M3Puzzle {
   constructor(A, done) {
     this.A = A; this.done = done; this.t = 0; this.fade = 1; this.fadeDir = -1; this.tio = { at: A.tio }; this.dialog = null;
-    this.bx = 430; this.by = 250; this.pw = 140; this.cols = 3; this.rows = 2; /* landscape family photo: 3 x 2 square pieces */ this.state = 'play'; this.held = null; this.endT = 0; this.fxs = [];
-    const slots = [[110, 205], [110, 355], [110, 505], [1030, 205], [1030, 355], [1030, 505]];
+    this.bx = 325; this.by = 225; this.pw = 210; this.cols = 3; this.rows = 2; /* landscape family photo: 3 x 2 square pieces */ this.state = 'play'; this.held = null; this.endT = 0; this.fxs = [];
+    const slots = [[45, 90], [45, 300], [45, 510], [1025, 90], [1025, 300], [1025, 510]];
     let order = [0, 1, 2, 3, 4, 5]; order = [3, 4, 1, 5, 2, 0];   // fixed shuffle: same every time, never already in place
     this.pc = order.map((id, k) => ({ id, c: id % this.cols, r: Math.floor(id / this.cols), x: slots[k][0], y: slots[k][1], placed: false, home: slots[k] }));
     this.say('tio', 'm3_puz', 'happy_talk', 4);
@@ -2442,7 +2458,7 @@ class M3Puzzle {
     if (pt && this.held) { const p = this.held.p; p.x = Math.max(0, Math.min(1280 - this.pw, pt.x - this.held.dx)); p.y = Math.max(0, Math.min(720 - this.pw, pt.y - this.held.dy)); }
     if (!pt && this.held) {   // let go: snap if close to the right place, otherwise it stays where it is
       const p = this.held.p, [sx, sy] = this.slot(p); this.held = null;
-      if (Math.hypot(p.x - sx, p.y - sy) < 90) { p.x = sx; p.y = sy; p.placed = true; Sfx.pop(); for (let i = 0; i < 8; i++) this.fxs.push({ x: sx + this.pw / 2, y: sy + this.pw / 2, vx: (Math.random() - 0.5) * 360, vy: -120 - Math.random() * 220, age: 0, life: 0.8, r: 6 }); }
+      if (Math.hypot(p.x - sx, p.y - sy) < 120) { p.x = sx; p.y = sy; p.placed = true; Sfx.pop(); for (let i = 0; i < 8; i++) this.fxs.push({ x: sx + this.pw / 2, y: sy + this.pw / 2, vx: (Math.random() - 0.5) * 360, vy: -120 - Math.random() * 220, age: 0, life: 0.8, r: 6 }); }
       if (this.pc.every(q => q.placed)) { this.state = 'done'; this.endT = 0; Sfx.twinkle(); this.say('tio', 'm3_puz_done', 'joy', 3.6); for (let i = 0; i < 30; i++) this.fxs.push({ x: 640, y: 340, vx: (Math.random() - 0.5) * 700, vy: -200 - Math.random() * 320, age: 0, life: 1.2, r: 8 }); }
     }
   }
@@ -2656,7 +2672,7 @@ const REGIONS = [   // tap targets on the placeholder map; Catalonia is the righ
 ];
 class MapQ {
   constructor(A, done) {
-    this.A = A; this.done = done; this.t = 0; this.fade = 1; this.fadeDir = -1; this.tio = { at: A.tio }; this.state = 'ask'; this.shake = 0; this.pin = 0; this.endT = 0;
+    this.A = A; this.done = done; this.t = 0; this.fade = 1; this.fadeDir = -1; this.tio = { at: A.tio }; mapImg('cat3_barcelona'); mapImg('cat2_arenys'); this.state = 'ask'; this.shake = 0; this.pin = 0; this.endT = 0;
     this.say('tio', 'geo_tell', 'joy', 99);
   }
   tap(x, y) {
@@ -2679,8 +2695,15 @@ class MapQ {
     const g = ctx.createRadialGradient(640, 400, 100, 640, 400, 800); g.addColorStop(0, '#4a5db0'); g.addColorStop(1, '#1d2a63'); ctx.fillStyle = g; ctx.fillRect(0, 0, 1280, 720);
     this.panel(ctx, 170, 200, 940, 480, 36, '#f5e3b8', '#e6c98a', '#b3301c');
     const e = Math.min(1, Math.max(0, (this.t - 1.2) / 2.4)), ez = e * e * (3 - 2 * e);   // slow zoom from all of Catalonia into the coast
+    const MX = 213, MY = 200, MW = 853, BCN = Game.lang === 'ko' ? '바르셀로나' : 'Barcelona';
+    if (mapImg('cat3_barcelona') && mapImg('cat2_arenys')) {   // Eric's painted maps: Catalonia (Barcelona + Mataró), then the coast (Mataró, Arenys de Munt)
+      drawCatImg(ctx, 'cat3_barcelona', MX, MY, MW, { alpha: 1 - ez, zoom: 1 + 1.2 * ez, anchor: 'mataro', zf: 0, labels: [['barcelona', BCN, 'r'], ['mataro', 'Mataró', 'r']], lab: ez < 0.01 ? Math.min(1, this.t) : 0, hi: ez < 0.4 ? 'barcelona' : null, t: this.t });
+      drawCatImg(ctx, 'cat2_arenys', MX, MY, MW, { alpha: ez, zoom: 0.6 + 0.4 * ez, anchor: 'mataro', zf: 0, labels: [['arenys', 'Arenys de Munt', 'r'], ['mataro', 'Mataró', 'r'], ['barcelona', BCN, 'r']], lab: Math.max(0, (ez - 0.7) / 0.3), hi: ez > 0.6 ? 'arenys' : null, t: this.t });
+    } else {
+    this.panel(ctx, 170, 200, 940, 480, 36, '#f5e3b8', '#e6c98a', '#b3301c');
     drawCatMap(ctx, 186, 216, 908, 448, { zoom: 1 + 2.4 * ez, focus: [1.75 + 0.7 * ez, 41.7 - 0.12 * ez], t: this.t, icons: this.A.icons,
       pins: [{ p: 'mataro', col: '#4a74c9', drop: 1, label: ez > 0.6 ? 'Mataró' : null }, { p: 'arenys', col: '#e5573a', drop: Math.max(0, (this.t - 2.6) / 1.2), label: ez > 0.6 ? 'Arenys de Munt' : null }] });
+    }
     this.drawDialog(ctx);
     if (this.fade > 0) { ctx.fillStyle = 'rgba(10,6,4,' + this.fade.toFixed(3) + ')'; ctx.fillRect(0, 0, 1280, 720); }
     this.drawMute(ctx);
@@ -3776,8 +3799,8 @@ class H3Puzzle extends M3Puzzle {   // same puzzle, placeholder photo (A.h3photo
   constructor(A, done) {
     super(A, done);
     // landscape photo (the Kim Choi family): 3 columns x 2 rows of square pieces
-    this.cols = 3; this.rows = 2; this.pw = 170; this.bx = 385; this.by = 235;
-    const slots = [[95, 195], [95, 375], [95, 545], [1015, 195], [1015, 375], [1015, 545]], order = [4, 1, 5, 0, 3, 2];
+    this.cols = 3; this.rows = 2; this.pw = 210; this.bx = 325; this.by = 225;
+    const slots = [[45, 90], [45, 300], [45, 510], [1025, 90], [1025, 300], [1025, 510]], order = [4, 1, 5, 0, 3, 2];
     this.pc = order.map((id, k) => ({ id, c: id % this.cols, r: Math.floor(id / this.cols), x: slots[k][0], y: slots[k][1], placed: false, home: slots[k] }));
     this.say('tio', 'h3_puz_intro', 'happy_talk', 4);
   }
@@ -4405,8 +4428,43 @@ Object.assign(STR, {
   wn_kaesong: { ca: 'Kaesong', en: 'Kaesong', ko: '개성', sv: 'Kaesong' }
 });
 const AZ = { andorra: [-100, -45], toulouse: [-100, -20], arenys: [100, 35] }, AZS = { andorra: 'r', toulouse: 'r', arenys: 'l' };
+/* ---------- painted maps (map_*.webp: Eric's art, 1280x720, pins baked in, no text) ---------- */
+const MAPIMG = {};
+const PAINTED_MAPS = false;   // Eric's painted maps (map_*.webp): off for now, the coded maps are used; set to true to switch them on
+function mapImg(n) {
+  if (!PAINTED_MAPS) return false;
+  if (MAPIMG[n] === undefined) { MAPIMG[n] = null; const s = Game.src('map_' + n + '.webp'); Game.loadImage(s).catch(() => new Promise(r => setTimeout(r, 700)).then(() => Game.loadImage(s + (/^data:/.test(s) ? '' : '?retry=1')))).then(i => { MAPIMG[n] = i; }).catch(() => { MAPIMG[n] = false; }); }
+  return MAPIMG[n];
+}
+/* pin tips (head centre = tip - 34) in the 1280x720 image */
+const MAPTIP = {
+  eu: { toulouse: [468, 441], stockholm: [898, 153], berlin: [757, 272], andorra: [284, 521], arenys: [481, 602] },
+  world: { toulouse: [185, 335], stockholm: [355, 215], berlin: [276, 275], andorra: [205, 400], arenys: [227, 424], kaesong: [1040, 365], seoul: [1066, 400] },
+  cat3: { barcelona: [479, 575], mataro: [793, 413] },
+  cat2: { arenys: [785, 295], mataro: [540, 450], barcelona: [287, 571] }
+};
+/* draw a painted map in its screen rect, plus an optional pulsing ring on the pin tip */
+function mapLabel(ctx, x, y, txt, side, hi, a) {
+  ctx.save(); ctx.globalAlpha = a; ctx.font = '800 ' + (hi ? 30 : 24) + 'px ' + TITLE_FONT; ctx.textAlign = side === 'l' ? 'right' : 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 7; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(255,246,224,.95)'; ctx.fillStyle = hi ? '#b3301c' : INK;
+  const tx = side === 'l' ? x - 30 : x + 30; ctx.strokeText(txt, tx, y - 30, 300); ctx.fillText(txt, tx, y - 30, 300); ctx.restore();
+}
+function mapRing(ctx, x, y, t, a) {
+  for (let k = 0; k < 2; k++) { const u = ((t * 0.9 + k * 0.5) % 1); ctx.save(); ctx.globalAlpha = a * (1 - u) * 0.9; ctx.strokeStyle = '#e5573a'; ctx.lineWidth = 5 * (1 - u) + 1.5; ctx.beginPath(); ctx.ellipse(x, y, 14 + u * 44, 6 + u * 18, 0, 0, 6.3); ctx.stroke(); ctx.restore(); }
+}
+/* a painted Catalonia / coast map in the box (X, Y, W wide, 16:9) with labels and a pulsing ring; returns false while the picture is not loaded */
+function drawCatImg(ctx, name, X, Y, W, o) {
+  const im = mapImg(name); if (!im) return false;
+  const k = name.split('_')[0], S = W / 1280, H = W * 9 / 16, tip = key => [X + MAPTIP[k][key][0] * S, Y + MAPTIP[k][key][1] * S], A = o.alpha == null ? 1 : o.alpha;
+  ctx.save(); ctx.beginPath(); rr(ctx, X, Y, W, H, 30); ctx.clip(); ctx.globalAlpha = A;
+  if (o.zoom) { const q = tip(o.anchor), C = [X + W / 2, Y + H / 2], f = o.zf || 0, sc = o.zoom; ctx.translate(q[0] * (1 - f) + C[0] * f, q[1] * (1 - f) + C[1] * f); ctx.scale(sc, sc); ctx.translate(-q[0], -q[1]); }
+  ctx.drawImage(im, X, Y, W, H); ctx.restore();
+  if (o.noText) return true;
+  for (const [key, txt, side] of o.labels || []) { const [a, b] = tip(key); mapLabel(ctx, a, b, txt, side, key === o.hi, (o.lab == null ? 1 : o.lab) * A); }
+  if (o.hi) { const [a, b] = tip(o.hi); mapRing(ctx, a, b, o.t || 0, Math.max(0.15, Math.min(1, (o.t || 0) - 0.5)) * A); }
+  return true;
+}
 class WorldMap {
-  constructor(A, hi, done) { this.A = A; this.hi = hi; this.done = done; this.t = 0; this.fade = 1; this.fadeDir = -1; this.btn = { x: 480, y: 552, w: 320, h: 78 }; }
+  constructor(A, hi, done) { this.A = A; this.hi = hi; this.done = done; this.t = 0; this.fade = 1; this.fadeDir = -1; this.btn = { x: 480, y: 640, w: 320, h: 64 }; mapImg('world_' + hi); if (['toulouse', 'andorra', 'berlin', 'stockholm'].includes(hi)) mapImg('eu_' + hi); }
   tap(x, y) {
     if (Math.hypot(x - 1240, y - 40) < 34) { Game.muted = !Game.muted; return; }
     const b = this.btn; if (this.t > 1.6 && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h && !this.finished) { this.finished = true; this.fadeDir = 1; this.after = this.done; Sfx.tap(); }
@@ -4417,7 +4475,41 @@ class WorldMap {
     if (this.fadeDir) { this.fade = Math.max(0, Math.min(1, this.fade + this.fadeDir * dt * 1.6)); if (this.fadeDir > 0 && this.fade >= 1 && this.after) { const f = this.after; this.after = null; f(); return; } if (this.fadeDir < 0 && this.fade <= 0) this.fadeDir = 0; }
     
   }
+  drawImgMap(ctx) {   // Eric's painted maps: the Europe + Asia overview first, then (Europe levels) a zoom into the Europe map; the Korea levels zoom into Korea on the overview until the Korea maps exist
+    const hi = this.hi, EU = ['toulouse', 'andorra', 'berlin', 'stockholm'].includes(hi), KO = ['seoul', 'kaesong'].includes(hi);
+    if (!EU && !KO) return false;
+    const wi = mapImg('world_' + hi), ei = EU ? mapImg('eu_' + hi) : null; if (!wi || (EU && !ei)) return false;
+    const X = 160, Y = 90, W = 960, H = 540, S = 0.75, t = this.t, zt = Math.max(0, Math.min(1, (t - 2.2) / 1.6)), ze = zt * zt * (3 - 2 * zt), lab = Math.max(0, (zt - 0.7) / 0.3);
+    const sp = (m, k) => [X + MAPTIP[m][k][0] * S, Y + MAPTIP[m][k][1] * S];
+    const g = ctx.createRadialGradient(640, 360, 100, 640, 360, 800); g.addColorStop(0, '#4a5db0'); g.addColorStop(1, '#1d2a63'); ctx.fillStyle = g; ctx.fillRect(0, 0, 1280, 720);
+    ctx.save(); ctx.beginPath(); rr(ctx, X, Y, W, H, 34); ctx.clip();
+    const put = (im, a, s, fx, fy, qx, qy) => { if (a <= 0.003) return; ctx.save(); ctx.globalAlpha = a; ctx.translate(fx, fy); ctx.scale(s, s); ctx.translate(-qx, -qy); ctx.drawImage(im, X, Y, W, H); ctx.restore(); };
+    if (EU) {
+      const q = sp('world', hi), e = sp('eu', hi);
+      put(wi, 1 - ze, 1 + 1.4 * ze, q[0], q[1], q[0], q[1]);
+      put(ei, ze, 0.45 + 0.55 * ze, q[0] * (1 - ze) + e[0] * ze, q[1] * (1 - ze) + e[1] * ze, e[0], e[1]);
+      if (lab > 0) for (const nm of ['stockholm', 'berlin', 'toulouse', 'andorra', 'arenys']) { const [a, b] = sp('eu', nm); mapLabel(ctx, a, b, T('wn_' + nm), 'r', nm === hi, lab); }
+      const r = ze > 0.5 ? sp('eu', hi) : q; mapRing(ctx, r[0], r[1], t, Math.max(0.2, Math.min(1, t - 0.6)));
+    } else {
+      const a = sp('world', 'kaesong'), b = sp('world', 'seoul'), q = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], C = [X + W / 2, Y + H / 2];
+      const sc = 1 + 0.9 * ze; let fx = q[0] * (1 - ze) + C[0] * ze, fy = q[1] * (1 - ze) + C[1] * ze;   // keep the zoomed picture covering the whole frame
+      const L = fx + (X - q[0]) * sc, Tp = fy + (Y - q[1]) * sc; if (L > X) fx -= L - X; if (L + W * sc < X + W) fx += X + W - (L + W * sc); if (Tp > Y) fy -= Tp - Y; if (Tp + H * sc < Y + H) fy += Y + H - (Tp + H * sc);
+      put(wi, 1, sc, fx, fy, q[0], q[1]);
+      const tr = p => [fx + (p[0] - q[0]) * sc, fy + (p[1] - q[1]) * sc];
+      const pa = tr(a), pb = tr(b);
+      if (lab > 0) { mapLabel(ctx, pa[0], pa[1], T('wn_kaesong'), 'l', hi === 'kaesong', lab); mapLabel(ctx, pb[0], pb[1], T('wn_seoul'), 'r', hi === 'seoul', lab); }
+      const r = hi === 'seoul' ? pb : pa; mapRing(ctx, r[0], r[1], t, Math.max(0.2, Math.min(1, t - 0.6)));
+    }
+    ctx.restore();
+    this.ribbon(ctx, 640, 46, 600, 66, '#e5573a', '#a8281a', T('world_title'), 38);
+    const msg = this.hi && STR['world_' + this.hi] ? T('world_' + this.hi) : ''; ctx.font = '800 30px ' + TITLE_FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 7; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(20,10,4,.85)'; ctx.fillStyle = '#fff3da';
+    if (msg && t > 1) { ctx.strokeText(msg, 640, 596, 1000); ctx.fillText(msg, 640, 596, 1000); }
+    const bt = this.btn; if (t > 1.6) { this.panel(ctx, bt.x, bt.y, bt.w, bt.h, 32, '#4aa874', '#1f6444', '#ffe28a'); ctx.font = '800 34px ' + TITLE_FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(30,12,4,.5)'; ctx.strokeText(T('album_next'), bt.x + bt.w / 2, bt.y + bt.h / 2 + 2); ctx.fillStyle = '#fff6e0'; ctx.fillText(T('album_next'), bt.x + bt.w / 2, bt.y + bt.h / 2); }
+    if (this.fade > 0) { ctx.fillStyle = 'rgba(10,6,4,' + this.fade.toFixed(3) + ')'; ctx.fillRect(0, 0, 1280, 720); }
+    this.drawMute(ctx); return true;
+  }
   draw(ctx) {
+    if (this.drawImgMap(ctx)) return;
     const g = ctx.createRadialGradient(640, 360, 100, 640, 360, 800); g.addColorStop(0, '#4a5db0'); g.addColorStop(1, '#1d2a63'); ctx.fillStyle = g; ctx.fillRect(0, 0, 1280, 720);
     const x = 70, y = 100, w = 1140, h = 510, EU = ['arenys', 'andorra', 'toulouse', 'berlin', 'stockholm'].includes(this.hi), KO = ['seoul', 'kaesong'].includes(this.hi), zt = EU || KO ? Math.max(0, (this.t - 2.4) / 1.8) : 0, z = Math.min(1, zt), ze = z * z * (3 - 2 * z), ZZ = this.hi === 'andorra' ? [70, 1.9, 42.2] : KO ? [72, 127.3, 37.5] : [17, 8, 47], k = 6.2 + (ZZ[0] - 6.2) * ze, cx0 = 62 + (ZZ[1] - 62) * ze, cy0 = 45 + (ZZ[2] - 45) * ze, P = (lo, la) => [x + w / 2 + (lo - cx0) * k, y + h / 2 - (la - cy0) * k], labA = zt < 0.33 ? 1 - zt * 3 : zt < 1 ? 0 : Math.min(1, (zt - 1) * 2.5), zoomed = zt >= 0.33;
     this.panel(ctx, x - 14, y - 14, w + 28, h + 28, 34, '#f5e3b8', '#e6c98a', '#b3301c');
@@ -4574,6 +4666,7 @@ class StockholmRace {
     if (this.state === 'count') { if (!this.dialog && this.intro === 0) { this.intro = 1; this.say('tio', Game.touch ? 's1_how' : 's1_how_pc', 'big_smile', 6.5); } else if (!this.dialog || this.t > 15) { this.cnt += dt; if (this.cnt > 0.6) { this.state = 'race'; this.goT = 1.2; Sfx.twinkle(); } } }
     const seg = this.segAt(this.pos + S1.boatZ), pct = this.v / S1.maxV;
     if (this.state === 'race') {
+      Sfx.ride(pct, 'water');
       this.v = Math.min(S1.maxV * (this.spin > 0 ? 0.35 : 1), this.v + (this.spin > 0 ? 0 : 2000) * dt); if (this.spin > 0) this.v *= Math.pow(0.5, dt);
       this.px += dir * dt * 1.75 * (0.45 + pct * 0.9); this.px -= seg.c * pct * dt * 0.62;   // the current pushes you outwards on curves
       if (Math.abs(this.px) > 1.04) { this.px = Math.sign(this.px) * 1.04; this.v *= Math.pow(0.15, dt); this.bump(); }   // the shore stops the boat
@@ -4859,6 +4952,7 @@ class AndorraRace {
     if (this.state === 'count') { if (!this.dialog && this.intro === 0) { this.intro = 1; this.say('tio', Game.touch ? 's2_how' : 's2_how_pc', 'big_smile', 6.5); } else if (!this.dialog || this.t > 15) { this.cnt += dt; if (this.cnt > 0.6) { this.state = 'race'; this.goT = 1.2; Sfx.twinkle(); } } }
     const seg = this.segAt(this.pos + S2E.boatZ), pct = this.v / S2E.maxV;
     if (this.state === 'race') {
+      Sfx.ride(pct, 'ski');
       this.v = Math.min(S2E.maxV * (this.spin > 0 ? 0.35 : 1), this.v + (this.spin > 0 ? 0 : 1500) * dt); if (this.spin > 0) this.v *= Math.pow(0.5, dt);
       this.px += dir * dt * 1.75 * (0.45 + pct * 0.9); this.px -= seg.c * pct * dt * 0.62;   // the current pushes you outwards on curves
       if (Math.abs(this.px) > 1.04) { this.px = Math.sign(this.px) * 1.04; this.v *= Math.pow(0.15, dt); this.bump(); }   // the shore stops the boat
@@ -5228,6 +5322,7 @@ class BerlinRace {
     if (this.state === 'count') { if (!this.dialog && this.intro === 0) { this.intro = 1; this.say('tio', Game.touch ? 's3_how' : 's3_how_pc', 'big_smile', 6.5); } else if (!this.dialog || this.t > 15) { this.cnt += dt; if (this.cnt > 0.6) { this.state = 'race'; this.goT = 1.2; Sfx.twinkle(); } } }
     const seg = this.segAt(this.pos + S3E.boatZ), pct = this.v / S3E.maxV;
     if (this.state === 'race') {
+      Sfx.ride(pct, 'bike');
       this.v = Math.min(S3E.maxV, this.v + 1500 * dt);
       this.px += dir * dt * 1.75 * (0.45 + pct * 0.9); this.px -= seg.c * pct * dt * 0.62;
       const lim = seg.lim; if (Math.abs(this.px) > lim) { this.px = Math.sign(this.px) * lim; this.v *= Math.pow(0.15, dt); this.bump(); }
@@ -5495,12 +5590,12 @@ class Credits {
     this.btn = { x: 24, y: 640, w: 160, h: 56 };
     try { this.aud = new Audio(Game.src('credits_song.mp3')); this.aud.loop = false; this.aud.volume = 0.9; this.audOn = false; } catch (e) { this.aud = null; }
   }
-  tap(x, y) { if (Math.hypot(x - 1240, y - 40) < 34 && y < 80 && x > 1200) { /* mute spot handled below */ } const b = this.btn; if (this.t > 1 && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) this.finish(); }
+  tap(x, y) { if (Math.hypot(x - 1240, y - 40) < 34 && y < 80 && x > 1200) { /* mute spot handled below */ } }
   finish() { if (!this.out) { this.out = true; } }
   update(dt) {
     this.t += dt; this.kid.update(dt);
     if (this.aud) { this.aud.muted = !!Game.muted; if (!this.audOn) { this.audOn = true; const p = this.aud.play(); if (p && p.catch) p.catch(() => { }); } if (this.out) this.aud.volume = Math.max(0, 0.9 * (1 - this.fade)); if (this.out && this.fade >= 1) this.aud.pause(); } { const k = this.kid; k.pose(Math.floor(this.t * 3) % 2 ? 'react_happy' : 'cheer'); k.y = k.by - Math.abs(Math.sin(this.t * 6)) * 40; k.x = k.bx + Math.sin(this.t * 3) * 18; }
-    if (!this.out) this.fade = Math.max(0, this.fade - dt * 1.2); else { this.fade = Math.min(1, this.fade + dt * 1.6); if (this.fade >= 1 && this.done) { const f = this.done; this.done = null; f(); } }
+    if (!this.out) this.fade = Math.max(0, this.fade - dt * 1.2); else { this.fade = Math.min(1, this.fade + dt * 1.6); if (this.fade >= 1 && this.done) { try { this.aud && this.aud.pause(); } catch (e) { } const f = this.done; this.done = null; f(); } }
     if (!this.out && this.y0 + this.h < -40 + 640 && this.t > 4) this.finish();
     this.y0 -= this.speed * dt;
   }
@@ -5524,7 +5619,6 @@ class Credits {
       y += h / 2 + l.g;
     });
     this.kid.draw(ctx);
-    const b = this.btn; this.panel(ctx, b.x, b.y, b.w, b.h, 28, '#4aa874', '#1f6444', '#ffe28a'); ctx.font = '800 26px ' + TITLE_FONT; ctx.fillStyle = '#fff6e0'; ctx.textAlign = 'center'; ctx.fillText(T('cr_skip'), b.x + b.w / 2, b.y + b.h / 2 + 2);
     if (this.fade > 0) { ctx.fillStyle = 'rgba(10,6,4,' + this.fade.toFixed(3) + ')'; ctx.fillRect(0, 0, 1280, 720); }
     this.drawMute(ctx);
   }
