@@ -368,8 +368,15 @@ const VOICE_CA = {"Ai! Ja m'he despertat i tinc ganes de cagar! Però ostres! Mi
 const Voice = {
   el: null, cur: null, ok: false, SIL: 'data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA/+M4wAAAAAAAAAAAAEluZm8AAAAPAAAABAAAAfgAkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKStra2tra2tra2tra2tra2tra2tra2tra2ttvb29vb29vb29vb29vb29vb29vb29vb29v/////////////////////////////////AAAAAExhdmM2MC4zMQAAAAAAAAAAAAAAACQDoAAAAAAAAAH4QRrVIQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/+MYxAAAAANIAAAAAExBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxDsAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxHYAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxLEAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV', 
   init() { if (this.el) return; try { this.el = new Audio(); this.el.preload = 'auto'; this.el.volume = 1; } catch (e) {} },
-  unlock() { if (this.ok) return; this.init(); if (!this.el) return; this.ok = true; try { this.el.src = this.SIL; const p = this.el.play(); if (p && p.catch) p.catch(() => { this.ok = false; }); } catch (e) { this.ok = false; } },
+  unlock() { if (this.ok) return; this.init(); if (!this.el) return; this.ok = true; try { this.el.src = this.SIL; const p = this.el.play(); if (p && p.catch) p.catch(e => { if (e && e.name === 'NotAllowedError') this.ok = false; }); } catch (e) { this.ok = false; } },
   src(key) { const n = 'tio_ca_' + key + '.mp3'; return (window.INLINE && window.INLINE[n]) || ('assets/' + n); },
+  busy() {
+    if (!this.ok || Game.lang !== 'ca' || Game.paused) return false;
+    const d = Game.scene && Game.scene.dialog;
+    if (!d || d.spk !== 'tio' || !VOICE_CA[d.text]) return false;
+    if (this.cur !== d || !this.started) return true;   // the voice for this box is about to start
+    return !!(this.el && !this.el.ended && !this.el.paused);
+  },
   stop() { this.cur = null; if (this.el) { try { this.el.pause(); } catch (e) {} } },
   tick(G) {
     const d = G.scene && G.scene.dialog, el = this.el;
@@ -381,7 +388,10 @@ const Voice = {
       if (key) { try { el.src = this.src(key); el.muted = !!G.muted; const p = el.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
     }
     if (el) el.muted = !!G.muted;
-    if (d && d === this.cur && this.started && el && d.auto && !el.ended && !el.paused) d.t = Math.min(d.t, 0);   // keep the box up until the voice finishes
+    if (d && d === this.cur && this.started && el && d.auto) {
+      if (!el.ended && !el.paused) d.t = Math.min(d.t, 0);   // keep the box up until the voice finishes
+      else if (el.ended && d.auto < 30 && d.done && !d.vEnd) { d.vEnd = true; d.t = Math.max(d.t, d.auto - 0.8); }   // then close it soon after, not after the old fixed time
+    }
   }
 };
 (function () { const u = () => Voice.unlock(); ['pointerdown', 'touchend', 'click', 'keydown'].forEach(e => addEventListener(e, u, { passive: true })); })();
@@ -1095,6 +1105,7 @@ function mixUI(C) {
   C.prototype.panel = P.panel; C.prototype.ribbon = P.ribbon; C.prototype.drawDialog = P.drawDialog; C.prototype.drawMute = P.drawMute; C.prototype.txt = P.txt;
   C.prototype.say = function (spk, key, mood, hold) {   // Tió line that dismisses itself
     if (SAY_SKIP.has(key)) return;   // Eric: no Tió lines about how to play
+    if (spk === 'tio' && this.queueSay && Voice.busy()) { this.pendSay = [spk, key, mood, hold]; return; }   // kitchens: let the voice finish first
     const text = T(key);
     this.dialog = { spk, text, n: 0, mood: mood || 'big_smile', done: false, expr: 'calm', auto: hold || (1.6 + text.length / 22), t: 0 };
   };
@@ -1211,7 +1222,7 @@ class Level {
     this.mv.x += this.mv.dir * 70 * dt; if (this.mv.x > this.L.mover.x1) this.mv.dir = -1; if (this.mv.x < this.L.mover.x0) this.mv.dir = 1;
     for (const e of this.enemies) this.updEnemy(e, dt);
     for (const s of this.sparks) if (!s.got && Math.hypot(s.x - p.x, s.y - (p.y - p.h * 0.5)) < 52) { s.got = true; this.sparkN++; Sfx.pop(); this.burst(s.x, s.y); }
-    for (const t of this.trig) if (!t.fired && ((t.at < 10 && this.t > t.at) || (t.at >= 10 && p.x > t.at))) { t.fired = true; this.say('tio', t.key, t.mood); }
+    for (const t of this.trig) if (!t.fired && !Voice.busy() && ((t.at < 10 && this.t > t.at) || (t.at >= 10 && p.x > t.at))) { t.fired = true; this.say('tio', t.key, t.mood); }
     if (this.state === 'play' && p.x > this.L.goal - 40) { this.state = 'end'; this.endT = 0; this.say('tio', this.L.goalKey || 'm1_goal', 'joy', 3.4); Sfx.twinkle(); this.burst(this.L.goal, this.L.FY - 150, 24); }
     const target = Math.max(0, Math.min(this.L.W - 1280, p.x - 640 + p.face * 90));
     this.cx += (target - this.cx) * Math.min(1, dt * 5);
@@ -1766,7 +1777,7 @@ class Level2 extends Level {
     } else { p.vx *= 0.9; p.play('victory'); this.endT += dt; if (this.endT > 3.8) this.finish(); }
     p.update(dt);
     for (const s of this.sparks) if (!s.got && Math.hypot(s.x - p.x, s.y - (p.y - p.h * 0.5)) < 85) { s.got = true; this.sparkN++; Sfx.pop(); this.burst(s.x, s.y); }
-    for (const t of this.trig) if (!t.fired && ((t.at < 10 && this.t > t.at) || (t.at >= 10 && p.x > t.at))) { t.fired = true; this.say('tio', t.key, t.mood); }
+    for (const t of this.trig) if (!t.fired && !Voice.busy() && ((t.at < 10 && this.t > t.at) || (t.at >= 10 && p.x > t.at))) { t.fired = true; this.say('tio', t.key, t.mood); }
     if (this.state === 'play' && p.x > L2.goal - 40) { this.state = 'end'; this.endT = 0; this.say('tio', 'm2_goal', 'joy', 3.4); Sfx.twinkle(); this.burst(L2.goal, GY - 200, 24); }
     let tx = p.x - GVW * 0.4 + p.face * 70, ty = Math.min(this.gref - GVH * LR_FEET, p.y - p.h - GVH * 0.16);
     tx = Math.max(0, Math.min(L2.W - GVW, tx)); this.cx += (tx - this.cx) * Math.min(1, dt * 7); this.cy += (ty - this.cy) * Math.min(1, dt * 6);
@@ -1885,7 +1896,7 @@ const KIT = {
 };
 class Kitchen {
   constructor(A, charId, done, opt) {
-    this.A = A; this.done = done; this.charId = charId; this.t = 0; this.fade = 1; this.fadeDir = -1; this.tio = { at: A.tio }; this.dialog = null; this.fxs = [];
+    this.A = A; this.done = done; this.charId = charId; this.t = 0; this.fade = 1; this.fadeDir = -1; this.tio = { at: A.tio }; this.dialog = null; this.queueSay = true; this.fxs = [];
     this.step = 0; this.sub = 0; this.n = 0; this.p = 0; this.fly = []; this.endT = 0; this.state = 'play'; this.shake = 0; this.msg = null; this.meter = { v: 0, dir: 1 };
     this.at = A.kt; this.ptX = null; this.ptY = null;
     this.stageStart(opt && opt.step || 0);
@@ -1903,7 +1914,7 @@ class Kitchen {
     this.kd(ctx, n, x, cy, H, alpha, rot);
   }
   puff(x, y, n) { for (let i = 0; i < (n || 8); i++) { const a = Math.random() * 6.28, v = 80 + Math.random() * 140; this.fxs.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 90, age: 0, life: 0.6 + Math.random() * 0.3, r: 5 + Math.random() * 6 }); } }
-  nextStep() { this.step++; this.stageStart(this.step); Sfx.twinkle(); }
+  nextStep() { if (Voice.busy()) { setTimeout(() => this.nextStep(), 250); return; } this.step++; this.stageStart(this.step); Sfx.twinkle(); }
   stageStart(s) {
     this.step = s; this.sub = 0; this.n = 0; this.p = 0; this.fly = []; this.stepT = 0; this.meter = { v: 0, dir: 1 };
     if (s === 0) { this.ap = [360, 640, 920].map(x => ({ x, y: 560, cut: 0, pop: 0 })); this.knife = { x: 1120, y: 540, t: 0, jab: 0 }; this.say('tio', 'kk0', 'big_smile', 5); }
@@ -1953,6 +1964,7 @@ class Kitchen {
   finish() { if (this.finished) return; this.finished = true; this.fadeDir = 1; this.after = this.done; }
   /* ---------- update ---------- */
   update(dt) {
+    if (this.pendSay && !Voice.busy()) { const a = this.pendSay; this.pendSay = null; this.say(...a); }
     this.t += dt; this.stepT += dt;
     if (this.fadeDir) { this.fade = Math.max(0, Math.min(1, this.fade + this.fadeDir * dt * 1.6)); if (this.fadeDir > 0 && this.fade >= 1 && this.after) { const f = this.after; this.after = null; f(); return; } if (this.fadeDir < 0 && this.fade <= 0) this.fadeDir = 0; }
     this.updDialog(dt);
@@ -2266,7 +2278,7 @@ class Level3 extends Level {
     else { p.vx *= 0.9; p.play('victory'); this.endT += dt; if (this.endT > 3.4) this.finish(); }
     p.update(dt);
     for (const s of this.sparks) if (!s.got && Math.hypot(s.x - p.x, s.y - (p.y - p.h * 0.5)) < 85) { s.got = true; this.sparkN++; Sfx.pop(); this.burst(s.x, s.y); }
-    for (const t of this.trig) if (!t.fired && ((t.at < 10 && this.t > t.at) || (t.at >= 10 && p.x > t.at))) { t.fired = true; this.say('tio', t.key, t.mood); }
+    for (const t of this.trig) if (!t.fired && !Voice.busy() && ((t.at < 10 && this.t > t.at) || (t.at >= 10 && p.x > t.at))) { t.fired = true; this.say('tio', t.key, t.mood); }
     if (this.state === 'play' && p.x > this.L.goal - 40) { this.state = 'end'; this.endT = 0; this.say('tio', 'm3_goal', 'joy', 3.4); Sfx.twinkle(); this.burst(this.L.goal, GY - 200, 24); }
     let tx = p.x - VW3 * 0.4 + p.face * 70, ty = Math.min(this.gref - VH3 * 0.84, p.y - p.h - VH3 * 0.16);
     tx = Math.max(0, Math.min(this.L.W - VW3, tx)); this.cx += (tx - this.cx) * Math.min(1, dt * 7); this.cy += (ty - this.cy) * Math.min(1, dt * 6);
@@ -2866,7 +2878,7 @@ class LevelH1 extends Level {
     else { p.vx *= 0.9; p.play('celebrate'); this.endT += dt; if (this.endT > 3.4) this.finish(); }
     p.update(dt);
     for (const s of this.sparks) if (!s.got && Math.hypot(s.x - p.x, s.y - (p.y - p.h * 0.5)) < 70) { s.got = true; this.sparkN++; Sfx.pop(); this.burst(s.x, s.y); }
-    for (const t of this.trig) if (!t.fired && !this.dialog && ((t.at < 10 && this.t > t.at) || (t.at >= 10 && p.x > t.at))) { t.fired = true; this.say('tio', t.key, t.mood); }
+    for (const t of this.trig) if (!t.fired && !this.dialog && !Voice.busy() && ((t.at < 10 && this.t > t.at) || (t.at >= 10 && p.x > t.at))) { t.fired = true; this.say('tio', t.key, t.mood); }
     if (this.state === 'play' && p.x > H1_GOAL - 40) { this.state = 'end'; this.endT = 0; this.say('tio', 'h1_goal', 'joy', 3.4); Sfx.twinkle(); this.burst(H1_GOAL, H1_FY - 150, 24); }
     const tx = Math.max(0, Math.min(H1_W - 1280, p.x - 500 + p.face * 60)); this.cx += (tx - this.cx) * Math.min(1, dt * 7);
     for (const f of this.fxs) { f.age += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 520 * dt; } this.fxs = this.fxs.filter(f => f.age < f.life);
@@ -3265,7 +3277,7 @@ Object.assign(LevelH2.prototype, {
       if (f.got) continue; f.t += dt; const g = H2_FY - 150; if (f.y < g) { f.y += 150 * dt; f.x += Math.sin(f.t * 3) * 40 * dt; } else f.y = g + Math.sin(f.t * 3) * 6;
       if (Math.hypot(f.x - p.x, f.y - (p.y - p.h * 0.5)) < 80) got(f);
     }
-    for (const t of this.trig) if (!t.fired && !this.dialog && ((t.at < 10 && this.t > t.at) || (t.at >= 10 && p.x > t.at))) { t.fired = true; this.say('tio', t.key, t.mood); }
+    for (const t of this.trig) if (!t.fired && !this.dialog && !Voice.busy() && ((t.at < 10 && this.t > t.at) || (t.at >= 10 && p.x > t.at))) { t.fired = true; this.say('tio', t.key, t.mood); }
     if (this.jayCd > 0) this.jayCd -= dt;
     p.inv -= dt; if (p.inv > 1.1) p.play('hurt'); if (this.state === 'play') this.safeX = p.x;
     for (const m of this.mags) this.updMag(m, dt);
@@ -3370,14 +3382,14 @@ mixUI(LevelH2);
 const KJ_ING = ['gochugaru', 'garlic', 'ginger', 'radish', 'scallions', 'fish_sauce', 'rice_paste'];
 class H2Kimchi {
   constructor(A, charId, done, opt) {
-    this.A = A; this.done = done; this.charId = charId; this.t = 0; this.fade = 1; this.fadeDir = -1; this.tio = { at: A.tio }; this.dialog = null; this.fxs = [];
+    this.A = A; this.done = done; this.charId = charId; this.t = 0; this.fade = 1; this.fadeDir = -1; this.tio = { at: A.tio }; this.dialog = null; this.queueSay = true; this.fxs = [];
     this.fly = []; this.msg = null; this.shake = 0; this.snow = [];
     this.stageStart(opt && opt.step || 0);
   }
   k(ctx, n, x, y, H, o) { h2d(ctx, this.A, 'kimchi', n, x, y, H, Object.assign({ anchor: 'c' }, o)); }
   fm(ctx, n, x, y, H, o) { h2d(ctx, this.A, 'ferm', n, x, y, H, Object.assign({ anchor: 'c' }, o)); }
   puff(x, y, n) { for (let i = 0; i < (n || 8); i++) { const a = Math.random() * 6.28, v = 80 + Math.random() * 140; this.fxs.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 90, age: 0, life: 0.6 + Math.random() * 0.3, r: 5 + Math.random() * 6 }); } }
-  nextStep() { this.stageStart(this.step + 1); Sfx.twinkle(); }
+  nextStep() { if (Voice.busy()) { setTimeout(() => this.nextStep(), 250); return; } this.stageStart(this.step + 1); Sfx.twinkle(); }
   stageStart(s) {
     this.step = s; this.sub = 0; this.n = 0; this.p = 0; this.stepT = 0; this.fly = []; this.locked = false; this.winter = 0;
     if (s === 0) { this.cab = [430, 640, 850].map(x => ({ x, cut: 0, pop: 0 })); this.knife = { t: 0, jab: 0, tx: 0, ty: 0 }; this.say('tio', 'kj0', 'big_smile', 5); }
@@ -3422,6 +3434,7 @@ class H2Kimchi {
   finish() { if (this.finished) return; this.finished = true; this.fadeDir = 1; this.after = this.done; }
   /* ---------- update ---------- */
   update(dt) {
+    if (this.pendSay && !Voice.busy()) { const a = this.pendSay; this.pendSay = null; this.say(...a); }
     this.t += dt; this.stepT += dt; this.shake = Math.max(0, this.shake - dt); this.disc = Math.max(0, (this.disc || 0) - dt);
     if (this.fadeDir) { this.fade = Math.max(0, Math.min(1, this.fade + this.fadeDir * dt * 1.6)); if (this.fadeDir > 0 && this.fade >= 1 && this.after) { const f = this.after; this.after = null; f(); return; } if (this.fadeDir < 0 && this.fade <= 0) this.fadeDir = 0; }
     this.updDialog(dt);
