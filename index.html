@@ -372,15 +372,20 @@ const NARRTXT = {"ca": {"És nit de Nadal. Tota la família és aquí, al voltan
 /*END*/
 const Voice = {
   el: null, cur: null, ok: false, started: false, cue: null, q: [], SIL: 'data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA/+M4wAAAAAAAAAAAAEluZm8AAAAPAAAABAAAAfgAkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKStra2tra2tra2tra2tra2tra2tra2tra2ttvb29vb29vb29vb29vb29vb29vb29vb29v/////////////////////////////////AAAAAExhdmM2MC4zMQAAAAAAAAAAAAAAACQDoAAAAAAAAAH4QRrVIQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/+MYxAAAAANIAAAAAExBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxDsAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxHYAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV/+MYxLEAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV',
-  init() { if (this.el) return; try { this.el = new Audio(); this.el.preload = 'auto'; this.el.volume = 1; this.el.addEventListener('ended', () => this.next()); } catch (e) {} },
+  init() { if (this.el) return; try { this.el = new Audio(); this.el.preload = 'auto'; this.el.volume = 1; this.el.addEventListener('ended', () => this.next()); this.el.addEventListener('error', () => this.next()); } catch (e) {} },
   unlock() { if (this.ok) return; this.init(); if (!this.el) return; this.ok = true; try { this.el.src = this.SIL; const p = this.el.play(); if (p && p.catch) p.catch(e => { if (e && e.name === 'NotAllowedError') this.ok = false; }); } catch (e) { this.ok = false; } },
   src(pre, key) { const name = pre + '_' + Game.lang + '_' + key + '.mp3'; return (window.INLINE && window.INLINE[name]) || (name); },
   txtMap(spk) { return spk === 'tio' ? VOICE[Game.lang] : (spk === 'narr' ? (NARRTXT[Game.lang] || null) : null); },
   keyFor(d) { const m = d && this.txtMap(d.spk); return m ? m[d.text] : null; },
-  play(pre, key) { try { this.el.src = this.src(pre, key); this.el.muted = !!Game.muted; const p = this.el.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} },
+  play(pre, key) { try { this.t0 = performance.now(); this.el.src = this.src(pre, key); this.el.muted = !!Game.muted; const p = this.el.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} },
   next() { if (this.cue && this.q.length) this.play('narr', this.q.shift()); },
   stop() { this.cur = null; this.cue = null; this.q = []; if (this.el) { try { this.el.pause(); } catch (e) {} } },
-  playing() { return !!(this.el && this.started && !this.el.ended && !this.el.paused); },
+  playing() {   // a missing / unreadable file must never keep a dialog (or the level) waiting: the line then shows as text only
+    const e = this.el; if (!(e && this.started && !e.ended && !e.paused)) return false;
+    if (e.error || e.networkState === 3) return false;
+    if (e.readyState < 2 && performance.now() - (this.t0 || 0) > 3500) return false;
+    return true;
+  },
   talking() { const d = Game.scene && Game.scene.dialog; return !!(d && d === this.cur && d.spk === 'tio' && this.playing()); },
   busy() {
     if (!this.ok || Game.paused) return false;
