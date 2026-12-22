@@ -45,7 +45,11 @@ const Game = (() => {
       const p = pos(e); G.ptr.set(e.pointerId, p); G.hover = p; if (p.touch) G.touch = true;
       try { cv.setPointerCapture(e.pointerId); } catch (er) {}
       if (G.paused) {
-        if (G.toMenu && p.x > G.W / 2 - 190 && p.x < G.W / 2 + 190 && p.y > G.H / 2 + 125 && p.y < G.H / 2 + 195) { G.paused = false; G.ptr.clear(); G.toMenu(); return; }
+        if (G.confirm) {
+          const yes = p.x > G.W / 2 - 250 && p.x < G.W / 2 - 20 && p.y > G.H / 2 + 20 && p.y < G.H / 2 + 100;
+          G.confirm = false; if (yes) { G.paused = false; G.ptr.clear(); G.toMenu(); } return;
+        }
+        if (G.toMenu && p.x > G.W / 2 - 190 && p.x < G.W / 2 + 190 && p.y > G.H / 2 + 125 && p.y < G.H / 2 + 195) { G.confirm = true; return; }
         G.paused = false; return;
       }
       if (Math.hypot(p.x - 1176, p.y - 40) < 30) { G.paused = true; G.ptr.clear(); return; }
@@ -101,6 +105,14 @@ const Game = (() => {
         ctx.font = '800 56px ' + (typeof TITLE_FONT !== 'undefined' ? TITLE_FONT : 'sans-serif'); ctx.fillStyle = '#fff3da'; const t1 = T('paused'), t2 = T('pausedTap'); ctx.strokeText(t1, G.W / 2, G.H / 2 + 20); ctx.fillText(t1, G.W / 2, G.H / 2 + 20);
         ctx.font = '800 30px ' + (typeof FONT !== 'undefined' ? FONT : 'sans-serif'); ctx.lineWidth = 6; ctx.strokeText(t2, G.W / 2, G.H / 2 + 80); ctx.fillText(t2, G.W / 2, G.H / 2 + 80);
         if (G.toMenu) { ctx.fillStyle = '#ffd36a'; ctx.strokeStyle = '#3B2412'; ctx.lineWidth = 5; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(G.W / 2 - 190, G.H / 2 + 125, 380, 70, 35) : ctx.rect(G.W / 2 - 190, G.H / 2 + 125, 380, 70); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#3B2412'; ctx.font = '800 28px ' + (typeof TITLE_FONT !== 'undefined' ? TITLE_FONT : 'sans-serif'); ctx.fillText(T('mn_back'), G.W / 2, G.H / 2 + 161, 340); }
+        if (G.confirm) {
+          ctx.fillStyle = 'rgba(10,6,4,.8)'; ctx.fillRect(0, 0, G.W, G.H);
+          const rr2 = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); };
+          ctx.fillStyle = '#fff3da'; ctx.strokeStyle = '#3B2412'; ctx.lineWidth = 6; rr2(G.W / 2 - 340, G.H / 2 - 150, 680, 310, 36); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#3B2412'; ctx.font = '800 46px ' + (typeof TITLE_FONT !== 'undefined' ? TITLE_FONT : 'sans-serif'); ctx.fillText(T('mn_sure'), G.W / 2, G.H / 2 - 70, 620);
+          ctx.font = '700 24px ' + (typeof FONT !== 'undefined' ? FONT : 'sans-serif'); ctx.fillText(T('mn_sure_s'), G.W / 2, G.H / 2 - 12, 620);
+          [[-250, '#e5573a', 'mn_yes'], [20, '#4aa874', 'mn_no']].forEach(([dx, c, k]) => { ctx.fillStyle = c; ctx.strokeStyle = '#3B2412'; ctx.lineWidth = 5; rr2(G.W / 2 + dx, G.H / 2 + 20, 230, 80, 40); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#fff6e0'; ctx.font = '800 34px ' + (typeof TITLE_FONT !== 'undefined' ? TITLE_FONT : 'sans-serif'); ctx.fillText(T(k), G.W / 2 + dx + 115, G.H / 2 + 62, 200); });
+        }
       }
     }
     requestAnimationFrame(tick);
@@ -1010,7 +1022,7 @@ class Prologue {
       ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.scale(pop, pop); ctx.translate(-w / 2, -h / 2); if (this.quizReveal && !right) ctx.globalAlpha = 0.5;
       this.panel(ctx, 0, 0, w, h, 30, '#fff3da', right ? '#ffe28a' : '#ffd9a0', col[0]);
       ctx.fillStyle = col[0]; ctx.globalAlpha *= 0.18; ctx.beginPath(); ctx.arc(w / 2, 130, 100, 0, 6.3); ctx.fill(); ctx.globalAlpha = this.quizReveal && !right ? 0.5 : 1;
-      drawFrame(ctx, this.A.icons, ICON_ID[c[0]], w / 2, 130, 0.4);
+      drawFrame(ctx, this.A.icons, ICON_ID[c[0]], w / 2 - (c[0] === 'gym' ? 11 : 0), 130 + (c[0] === 'gym' ? 18 : 0), 0.4);
       ctx.restore();
       this.ribbon(ctx, x + w / 2, y + h - 88, 250, 62, col[0], col[1], T(c[2]), 26);
     });
@@ -3444,7 +3456,7 @@ class H2Kimchi {
     if (s === 0) { this.cab = [430, 640, 850].map(x => ({ x, cut: 0, pop: 0 })); this.knife = { t: 0, jab: 0, tx: 0, ty: 0 }; this.say('tio', 'kj0', 'big_smile', 5); }
     else if (s === 1) { this.img = 'cabbage_halved'; this.say('tio', 'kj2a', 'happy_talk', 3.5); }
     else if (s === 2) { this.items = KJ_ING.map((n, i) => ({ n, x: 175 + i * 155, y: 590, used: false })); this.say('tio', 'kj3a', 'happy_talk', 6); }
-    else if (s === 3) { this.say('tio', 'kj4', 'happy_talk', 5.5); }
+    else if (s === 3) { this.gl = 0; this.gx = 1060; this.gy = 470; this.say('tio', 'kj4', 'happy_talk', 5.5); }
     else if (s === 4) { this.jar = 'jar_empty'; this.say('tio', 'kj5a', 'happy_talk', 5.5); }
     else if (s === 5) { this.soilT = 0; this.hole = false; this.jstate = 0; this.say('tio', 'kj6a', 'big_smile', 4); }
     else if (s === 6) { this.say('tio', 'kj7a', 'happy_talk', 5); this.winterT = 0; this.p = 0; }
@@ -3490,7 +3502,14 @@ class H2Kimchi {
     const s = this.step;
     let pt = null; for (const [, q] of Game.ptr) { pt = q; break; } if (!pt && Game.hover && !Game.hover.touch) pt = Game.hover;
     const down = Game.ptr.size > 0; if (pt) { this.ptX = pt.x; this.ptY = pt.y; }
-    if (((s === 2 && this.sub === 1) || (s === 3 && this.sub === 0)) && down && this.lx !== undefined && pt) {   // stir / rub: drag round and round over the middle
+    if (s === 3 && this.sub === 0 && !this.locked) {   // gloves: drag them to the cabbage first, then rub with them
+      if (this.gl === 0 && down && pt && this.lx === undefined && Math.hypot(pt.x - 1060, pt.y - 470) < 120) { this.gl = 1; Sfx.tap(); }
+      if (this.gl === 1) {
+        if (down && pt) { this.gx = pt.x; this.gy = pt.y; }
+        else { if (Math.hypot(this.gx - 640, this.gy - 380) < 220) { this.gl = 2; Sfx.pop(); this.puff(640, 360, 8); } else { this.gl = 0; this.gx = 1060; this.gy = 470; } }
+      }
+    }
+    if (((s === 2 && this.sub === 1) || (s === 3 && this.sub === 0 && this.gl === 2)) && down && this.lx !== undefined && pt) {   // stir / rub: drag round and round over the middle
       const d = Math.hypot(pt.x - this.lx, pt.y - this.ly), cy = s === 2 ? 360 : 380;
       if (Math.hypot(pt.x - 640, pt.y - cy) < 210 && d > 1) { this.p += d / 1300; this.shake = 0.15; if (Math.random() < 0.2) Sfx.tap(); }
       if (this.p >= 1) { this.p = 1; this.puff(640, 330, 14); Sfx.twinkle(); this.sub = 2; this.locked = true; setTimeout(() => this.nextStep(), 1300); }
@@ -3535,8 +3554,16 @@ class H2Kimchi {
       if (this.sub === 1) { this.bar(ctx, 640, 560, 380, this.p); this.k(ctx, 'spoon', Math.max(520, Math.min(780, this.ptX === undefined ? 690 : this.ptX)), Math.max(230, Math.min(400, this.ptY === undefined ? 300 : this.ptY)) - 20, 190, { rot: 0.3 }); this.lab(ctx, T('kk_stir'), 640, 215, 30); this.hint(ctx, 640, 360, 150); }
     } else if (s === 3) {
       this.k(ctx, this.sub === 2 ? 'cabbage_seasoned_pair' : this.p > 0.5 ? 'cabbage_seasoned' : 'cabbage_partial', 640 + sh, 380, 270);
-      this.k(ctx, 'bowl_paste', 190, 500, 140); this.k(ctx, 'gloves', 1060, 470, 190, { rot: -0.15 });
-      if (this.sub === 0) { this.bar(ctx, 640, 590, 380, this.p); this.lab(ctx, T('kk_rub'), 640, 215, 30); this.hint(ctx, 640, 380, 170); }
+      this.k(ctx, 'bowl_paste', 190, 500, 140);
+      if (this.sub === 0 && this.gl < 2) {
+        if (this.gl === 0) this.hint(ctx, 1060, 470, 110);
+        else this.hint(ctx, 640, 380, 200);
+        this.k(ctx, 'gloves', this.gl === 1 ? this.gx : 1060, this.gl === 1 ? this.gy : 470, 190, { rot: -0.15 });
+      } else if (this.sub === 0) {
+        const gd = Game.ptr.size > 0 && this.ptX !== undefined;
+        this.bar(ctx, 640, 590, 380, this.p); this.lab(ctx, T('kk_rub'), 640, 215, 30); if (!gd) this.hint(ctx, 640, 380, 170);
+        this.k(ctx, 'gloves', gd ? this.ptX : 700, gd ? this.ptY : 430, 170, { rot: -0.15 });
+      } else this.k(ctx, 'gloves', 1060, 470, 190, { rot: -0.15 });
     } else if (s === 4) {
       if (this.sub === 0) { this.k(ctx, 'cabbage_seasoned_pair', 330, 440, 190); this.hint(ctx, 330, 440, 130); }
       this.k(ctx, this.jar, 700, 360, 300);
@@ -4608,7 +4635,7 @@ class StockholmRace {
   constructor(A, charId, done) {
     this.A = A; this.charId = charId || 'alexa'; this.done = done; this.t = 0; this.fade = 1; this.fadeDir = -1;
     const T0 = s1Track(); this.segs = T0.segs; this.total = T0.bubbles;
-    this.pos = 0; this.v = 0; this.px = 0; this.steer = 0; this.sky = 0; this.state = 'count'; this.cnt = 0; this.got = 0; this.shake = 0; this.spin = 0; this.lastSeg = 0; this.parts = []; this.endT = 0; this.birds = [{ x: 200, y: 90, s: 0, v: 40 }, { x: 760, y: 140, s: 3, v: 55 }, { x: 1100, y: 60, s: 5, v: 35 }];
+    this.pos = 0; this.v = 0; this.px = 0; this.steer = 0; this.sky = 0; this.state = 'count'; this.cnt = 0; this.got = 0; this.shake = 0; this.spin = 0; this.lastSeg = 0; this.parts = []; this.endT = 0; this.birds = [{ x: 200, y: 90, s: 0, v: 170 }, { x: 760, y: 140, s: 3, v: 220 }, { x: 1100, y: 60, s: 5, v: 140 }];
     this.kid = new Actor(A[this.charId + '_travel'], { anim: 'boat_ride', s: 0.95 }); this.geo = new Actor(A.georgina, { anim: 'cheer' }); this.tio = { at: A.tio };
     this.stopPos = (S1_N - 50) * S1.seg - 1250; this.finishPos = (S1_N - 62) * S1.seg - S1.boatZ + 300; this.intro = 0; this.say('tio', 's1_move', 'big_smile', 7);
   }
@@ -4639,7 +4666,7 @@ class StockholmRace {
     }
     if (this.goT > 0) this.goT -= dt;
     this.steer += (dir - this.steer) * Math.min(1, dt * 8); this.sky += seg.c * (this.v / S1.maxV) * dt * 160;
-    this.birds.forEach(b => { b.x -= b.v * dt; b.s += dt * 8; if (b.x < -160) b.x = 1400; });
+    this.birds.forEach(b => { b.x -= b.v * dt; b.s += dt * 8; if (b.x < -160) { b.x = 1400 + Math.random() * 500; b.y = 50 + Math.random() * 130; } });
     const pre = this.pos; this.pos += this.v * dt;
     const a = Math.floor((pre + S1.boatZ) / S1.seg), b = Math.floor((this.pos + S1.boatZ) / S1.seg);   // sprites passing the boat this frame
     for (let n = Math.max(a, this.lastSeg); n <= b && n < S1_N; n++) this.hitCheck(this.segs[n]); this.lastSeg = Math.max(this.lastSeg, b + 1);
@@ -4688,7 +4715,7 @@ class StockholmRace {
       if (s.plaza) { ctx.fillStyle = alt ? '#d6c9a6' : '#cfc19c'; ctx.fillRect(0, p2.y, 1280, y1 - p2.y + 1); s.sp.forEach(sp => this.sprite(ctx, sp, p1)); continue; }
       ctx.fillStyle = alt ? '#3d9ad6' : '#3792cf'; this.quad(ctx, p1.x, p1.w, y1, p2.x, p2.w, p2.y);
       if (wat && p1.w > 6) { ctx.save(); ctx.beginPath(); ctx.moveTo(p1.x - p1.w, y1); ctx.lineTo(p1.x + p1.w, y1); ctx.lineTo(p2.x + p2.w, p2.y); ctx.lineTo(p2.x - p2.w, p2.y); ctx.closePath(); ctx.clip(); ctx.globalAlpha = 0.7; const sy = (s.i & 3) * 16; ctx.drawImage(wat, 0, sy, 512, 16, Math.min(p1.x - p1.w, p2.x - p2.w) - 2, p2.y, Math.max(p1.w, p2.w) * 2 + Math.abs(p1.x - p2.x) + 4, y1 - p2.y + 1); ctx.restore(); }
-      if (shr && p1.w > 8) { ctx.save(); ctx.globalAlpha = 0.9; const sy = (s.i & 3) * 16, bw = p1.w * 0.1; ctx.drawImage(shr, 0, sy, 512, 16, p1.x - p1.w * 1.1, p2.y, bw, y1 - p2.y + 1); ctx.drawImage(shr, 0, sy, 512, 16, p1.x + p1.w * 1.1 - bw, p2.y, bw, y1 - p2.y + 1); ctx.restore(); }
+      if (p1.w > 8) { const bw = p1.w * 0.1; ctx.fillStyle = alt ? '#8f8068' : '#877862'; this.quad(ctx, p1.x - p1.w * 1.1 + bw / 2, bw / 2, y1, p2.x - p2.w * 1.1 + bw / 2, bw / 2, p2.y); this.quad(ctx, p1.x + p1.w * 1.1 - bw / 2, bw / 2, y1, p2.x + p2.w * 1.1 - bw / 2, bw / 2, p2.y); }
       s.sp.forEach(sp => this.sprite(ctx, sp, p1));
     }
     boat();
@@ -4893,7 +4920,7 @@ class AndorraRace {
   constructor(A, charId, done) {
     this.A = A; this.charId = charId || 'alexa'; this.done = done; this.t = 0; this.fade = 1; this.fadeDir = -1;
     const T0 = s2Track(); this.segs = T0.segs; this.total = T0.bubbles;
-    this.pos = 0; this.v = 0; this.px = 0; this.steer = 0; this.sky = 0; this.state = 'count'; this.cnt = 0; this.got = 0; this.shake = 0; this.spin = 0; this.lastSeg = 0; this.parts = []; this.endT = 0; this.birds = [{ x: 200, y: 90, s: 0, v: 40 }, { x: 760, y: 140, s: 3, v: 55 }, { x: 1100, y: 60, s: 5, v: 35 }];
+    this.pos = 0; this.v = 0; this.px = 0; this.steer = 0; this.sky = 0; this.state = 'count'; this.cnt = 0; this.got = 0; this.shake = 0; this.spin = 0; this.lastSeg = 0; this.parts = []; this.endT = 0; this.birds = [{ x: 200, y: 90, s: 0, v: 170 }, { x: 760, y: 140, s: 3, v: 220 }, { x: 1100, y: 60, s: 5, v: 140 }];
     this.kid = new Actor(A[this.charId + '_travel'], { anim: 'ski_ride', s: 0.95 }); this.tio = { at: A.tio }; this.fam = FAMILY.map(f => { const a = new Actor(A[f.id], { s: 1 }); a.pose('stand'); return a; });
     this.stopPos = (S2_N - 30) * S2E.seg - 1250; this.finishPos = (S2_N - 44) * S2E.seg - S2E.boatZ + 300; this.intro = 0; this.say('tio', 's2_move', 'big_smile', 7);
   }
@@ -5489,7 +5516,7 @@ Object.assign(STR, {
   ph_back: { ca: 'Arbre', en: 'Tree', ko: '나무', sv: 'Träd' },
   ft_title: { ca: 'L\'arbre de la família', en: 'The family tree', ko: '우리 가족 나무', sv: 'Släktträdet' },
   ft_album: { ca: 'Àlbum de fotos', en: 'Photo album', ko: '사진 앨범', sv: 'Fotoalbum' },
-  ft_restart: { ca: 'Tornar a començar', en: 'Play again', ko: '다시 시작', sv: 'Börja om' },
+  ft_restart: { ca: 'Tornar al menú principal', en: 'Back to main menu', ko: '메인 메뉴로', sv: 'Tillbaka till huvudmenyn' },
   ft_lsis: { ca: 'Germana petita', en: 'Little sister', ko: '여동생', sv: 'Lillasyster' },
   ft_kor: { ca: 'Família coreana', en: 'Korean family', ko: '한국 가족', sv: 'Koreansk familj' },
   ft_cat: { ca: 'Família catalana i francesa', en: 'Catalan & French family', ko: '카탈루냐·프랑스 가족', sv: 'Katalansk och fransk familj' },
@@ -5505,6 +5532,7 @@ Object.assign(STR, {
   ft_hint: { ca: 'Tota la família junta! Fes zoom (pessiga o roda) i arrossega per recórrer-la. Toca algú per apropar-te; les persones amb anell daurat tenen fotos: toca de nou.', en: 'The whole family together! Zoom (pinch or wheel) and drag to explore. Tap someone to zoom in; people with a golden ring have photos: tap again.', ko: '온 가족이 한자리에! 확대(두 손가락/휠)하고 끌어서 둘러보세요. 사람을 누르면 가까이 가고, 금색 테두리는 사진이 있어요. 한 번 더 눌러요.', sv: 'Hela familjen samlad! Zooma (nyp/hjul) och dra för att utforska. Tryck på någon för att zooma in; personer med guldring har bilder: tryck igen.' },
   ph_next: { ca: 'Següent', en: 'Next', ko: '다음', sv: 'Nästa' },
   kids_final: { ca: 'Ho heu aconseguit! La Mamí i el Haraboji ja recorden tota la família. Ara, tots junts… a celebrar-ho i a cagar el Tió!', en: 'You did it! Mamí and Haraboji now remember the whole family. Now, all together… let\'s celebrate and make the Tió poop!', ko: '해냈어요! 마미와 할아버지가 이제 온 가족을 기억하세요! 자, 이제 모두 함께 축하하고 티오가 똥을 누게 해요!', sv: 'Ni klarade det! Mamí och Haraboji minns nu hela familjen. Nu firar vi allihop och får Tió att bajsa!' },
+  ph_113: { ca: 'El Haraboji amb la halmoni i la seva germana gran', en: 'Haraboji with his halmoni and his older sister', ko: '하라보지와 할머니, 그리고 큰누나', sv: 'Haraboji med sin halmoni och sin äldre syster' },
   ph_1: { ca: 'Isabel Garcia (la Mamí)', en: 'Isabel Garcia (Mamí)', ko: '이사벨 가르시아 (마미)', sv: 'Isabel Garcia (Mamí)' },
   ph_2: { ca: 'Venerando, Celestina, Jordi i Isabel', en: 'Venerando, Celestina, Jordi and Isabel', ko: '베네란도, 셀레스티나, 호르디, 이사벨', sv: 'Venerando, Celestina, Jordi och Isabel' },
   ph_3: { ca: 'Kyung-Sun, la halmoni de l\'Èric', en: 'Kyung-Sun, Èric\'s halmoni', ko: '경선, 에릭의 할머니', sv: 'Kyung-Sun, Èrics halmoni' },
@@ -5623,15 +5651,15 @@ class FamilyAlbum {
       ctx.drawImage(im, -w / 2, -h / 2, w, h); ctx.fillStyle = 'rgba(240,215,140,.85)'; ctx.fillRect(-60, -h / 2 - 28, 120, 34); ctx.restore();
     }
     ctx.globalAlpha = Math.min(1, this.pt * 3); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '800 30px ' + TITLE_FONT; ctx.lineWidth = 7; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(20,10,4,.8)'; ctx.fillStyle = '#fff3da';
-    const t = '', words = t.split(' '), L = []; let cur = ''; words.forEach(w => { const m = cur ? cur + ' ' + w : w; if (ctx.measureText(m).width > 1000 && cur) { L.push(cur); cur = w; } else cur = m; }); L.push(cur);
+    const t = (STR['ph_' + n] ? T('ph_' + n) : ''), words = t.split(' '), L = []; let cur = ''; words.forEach(w => { const m = cur ? cur + ' ' + w : w; if (ctx.measureText(m).width > 1000 && cur) { L.push(cur); cur = w; } else cur = m; }); L.push(cur);
     L.forEach((s, j) => { const yy = 590 - (L.length - 1) * 18 + j * 36; ctx.strokeText(s, 640, yy); ctx.fillText(s, 640, yy); }); ctx.globalAlpha = 1;
     [[this.prev, -1], [this.next, 1]].forEach(([b, d]) => {
       const off = (d < 0 && this.i === 0) || (d > 0 && this.i === this.list.length - 1); ctx.globalAlpha = off ? 0.25 : 1;
       this.panel(ctx, b.x, b.y, b.w, b.h, 50, '#4aa874', '#1f6444', '#ffe28a'); ctx.fillStyle = '#fff6e0'; ctx.beginPath(); const cx = b.x + b.w / 2, cy = b.y + b.h / 2; ctx.moveTo(cx - d * 14, cy - 24); ctx.lineTo(cx + d * 16, cy); ctx.lineTo(cx - d * 14, cy + 24); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
     });
     ctx.font = '700 22px ' + TITLE_FONT; ctx.fillStyle = 'rgba(255,240,210,.8)'; ctx.fillText((this.i + 1) + ' / ' + this.list.length, 1080, 40);
-    { const b = this.back; this.panel(ctx, b.x, b.y, b.w, b.h, 28, '#4aa874', '#1f6444', '#ffe28a'); ctx.font = '800 24px ' + TITLE_FONT; ctx.fillStyle = '#fff6e0'; ctx.textAlign = 'center'; ctx.fillText('‹ ' + T('ph_back'), b.x + b.w / 2, b.y + b.h / 2 + 2); }
-    if (this.i === this.list.length - 1) { const b = this.btn; this.panel(ctx, b.x, b.y, b.w, b.h, 36, '#e5573a', '#a8281a', '#ffe28a'); ctx.font = '800 34px ' + TITLE_FONT; ctx.fillStyle = '#fff6e0'; ctx.fillText(T('ph_end'), b.x + b.w / 2, b.y + b.h / 2 + 2); }
+    { const b = this.back; this.panel(ctx, b.x, b.y, b.w, b.h, 28, '#4aa874', '#1f6444', '#ffe28a'); ctx.font = '800 24px ' + TITLE_FONT; ctx.fillStyle = '#fff6e0'; ctx.textAlign = 'center'; ctx.fillText('‹ ' + T(this.backKey || 'ph_back'), b.x + b.w / 2, b.y + b.h / 2 + 2); }
+    if (this.i === this.list.length - 1) { const b = this.btn; this.panel(ctx, b.x, b.y, b.w, b.h, 36, '#e5573a', '#a8281a', '#ffe28a'); ctx.font = '800 34px ' + TITLE_FONT; ctx.fillStyle = '#fff6e0'; ctx.fillText(T(this.backKey ? 'mn_back' : 'ph_end'), b.x + b.w / 2, b.y + b.h / 2 + 2); }
     if (this.fade > 0) { ctx.fillStyle = 'rgba(10,6,4,' + this.fade.toFixed(3) + ')'; ctx.fillRect(0, 0, 1280, 720); }
     this.drawMute(ctx);
   }
@@ -5719,7 +5747,7 @@ class FinalWorld {
     this.A = A; this.charId = charId; this.t = 0; this.fade = 1; this.out = null; this.near = null; this.glow = null; this.dn = null; this.last = [];
     const B = ftBuild(); this.W = B.W; this.H = B.H; this.people = B.people; this.links = B.links; this.sel = null;
     this.fit(); if (st) { this.v = st.v; this.tv = null; } this.t = st ? 99 : 0;
-    this.menu = [{ id: 'album', label: 'ft_album', x: 1010, y: 580, w: 250, h: 52, c: ['#e8a93a', '#a8721a'] }, { id: 'restart', label: 'ft_restart', x: 1010, y: 642, w: 250, h: 52, c: ['#e5573a', '#a8281a'] }];
+    this.menu = [{ id: 'restart', label: 'ft_restart', x: 960, y: 642, w: 300, h: 52, c: ['#e5573a', '#a8281a'] }];
     this.pb = { x: 1010, y: 518, w: 250, h: 52 };
     this.wh = e => { e.preventDefault(); const r = Game.cv.getBoundingClientRect(); this.zoomAt((e.clientX - r.left) / r.width * 1280, (e.clientY - r.top) / r.height * 720, e.deltaY < 0 ? 1.15 : 0.87); };
     Game.cv.addEventListener('wheel', this.wh, { passive: false });
@@ -5758,7 +5786,7 @@ class FinalWorld {
   }
   leave(o) {
     const A = this.A, c = this.charId, st = { v: this.v };
-    if (o.to === 'restart') { JOURNEY.reset(); return finalGo(new Prologue(A)); }
+    if (o.to === 'restart') return finalGo(new MainMenu(A));
     finalGo(new FamilyAlbum(A, c, () => finalGo(new FinalWorld(A, c, st)), o.list || FT_ALL));
   }
   card(ctx, q) {
@@ -5833,10 +5861,18 @@ Object.assign(STR, {
   mn_sub: { ca: 'Una història a través de la família Kim García', en: 'A story through the Kim García family', ko: '김 가르시아 가족을 통한 이야기', sv: 'En berättelse genom familjen Kim García' },
   mn_main: { ca: 'Joc principal', en: 'Main game', ko: '메인 게임', sv: 'Huvudspel' },
   mn_main_s: { ca: 'L\'aventura completa', en: 'The full adventure', ko: '전체 모험', sv: 'Hela äventyret' },
-  mn_mini: { ca: 'Minijoc', en: 'Mini game', ko: '미니 게임', sv: 'Minispel' },
-  mn_mini_s: { ca: 'Aviat', en: 'Coming soon', ko: '곧 만나요', sv: 'Kommer snart' },
+  mn_mini: { ca: 'Minijocs', en: 'Mini games', ko: '미니 게임', sv: 'Minispel' },
+  mn_mini_s: { ca: 'Puzles, memory i més', en: 'Puzzles, memory and more', ko: '퍼즐, 짝 맞추기 등', sv: 'Pussel, memory med mera' },
   mn_tree: { ca: 'Arbre genealògic', en: 'Family tree', ko: '가족 나무', sv: 'Släktträd' },
   mn_tree_s: { ca: 'Tota la família', en: 'The whole family', ko: '온 가족', sv: 'Hela familjen' },
+  mn_photos: { ca: 'Fotos d\'arxiu', en: 'Archive photos', ko: '추억 사진', sv: 'Arkivfoton' },
+  mn_photos_s: { ca: 'Les fotos antigues de la família', en: 'The family\'s old photos', ko: '가족의 옛날 사진', sv: 'Familjens gamla foton' },
+  mn_back_main: { ca: 'Tornar al menú principal', en: 'Back to main menu', ko: '메인 메뉴로 돌아가기', sv: 'Tillbaka till huvudmenyn' },
+  mn_sure: { ca: 'Estàs segur?', en: 'Are you sure?', ko: '정말이에요?', sv: 'Är du säker?' },
+  mn_sure_s: { ca: 'Perdràs el progrés d\'aquesta partida.', en: 'You will lose your progress in this game.', ko: '이 게임의 진행 상황이 사라져요.', sv: 'Du förlorar dina framsteg i det här spelet.' },
+  mn_yes: { ca: 'Sí', en: 'Yes', ko: '네', sv: 'Ja' },
+  mn_no: { ca: 'No', en: 'No', ko: '아니요', sv: 'Nej' },
+  mn_menu: { ca: 'Menú', en: 'Menu', ko: '메뉴', sv: 'Meny' },
   mn_back: { ca: 'Tornar al menú', en: 'Back to menu', ko: '메뉴로 돌아가기', sv: 'Tillbaka till menyn' },
   mn_end: { ca: 'Fi', en: 'The End', ko: '끝', sv: 'Slut' },
   mn_soon: { ca: 'Aquí hi haurà un minijoc amb les fotos de la família. Aviat!', en: 'A mini game made with the family photos will live here. Coming soon!', ko: '가족 사진으로 만든 미니 게임이 여기에 생길 거예요. 곧 만나요!', sv: 'Här kommer ett minispel med familjens foton. Snart!' }
@@ -5846,7 +5882,7 @@ class MainMenu {
   constructor(A, mode) {
     this.A = A; this.mode = mode || 'menu'; this.t = 0; this.fade = 1; this.go = null;
     this.stars = Array.from({ length: 70 }, () => ({ x: Math.random() * 1280, y: Math.random() * 720, r: 0.8 + Math.random() * 2, p: Math.random() * 6 }));
-    this.btns = [{ id: 'main', y: 270, c1: '#ffd36a', c2: '#e9a21e', k: 'mn_main', s: 'mn_main_s' }, { id: 'mini', y: 390, c1: '#7fc8f0', c2: '#3c8fc4', k: 'mn_mini', s: 'mn_mini_s' }, { id: 'tree', y: 510, c1: '#8fd18a', c2: '#3f9a4e', k: 'mn_tree', s: 'mn_tree_s' }].map(b => Object.assign(b, { x: 340, w: 600, h: 96 }));
+    this.btns = [{ id: 'main', y: 214, c1: '#ffd36a', c2: '#e9a21e', k: 'mn_main', s: 'mn_main_s' }, { id: 'mini', y: 322, c1: '#7fc8f0', c2: '#3c8fc4', k: 'mn_mini', s: 'mn_mini_s' }, { id: 'tree', y: 430, c1: '#8fd18a', c2: '#3f9a4e', k: 'mn_tree', s: 'mn_tree_s' }, { id: 'photos', y: 538, c1: '#f0a3b8', c2: '#c0587a', k: 'mn_photos', s: 'mn_photos_s' }].map(b => Object.assign(b, { x: 340, w: 600, h: 90 }));
     this.back = { x: 440, y: 560, w: 400, h: 80 };
     if (this.mode === 'end') { this.endBtn = this.back; }
   }
@@ -5857,7 +5893,8 @@ class MainMenu {
     if (this.mode === 'menu') {
       const b = this.btns.find(hit); if (!b) return; Sfx.pop && Sfx.pop();
       if (b.id === 'main') { try { JOURNEY.reset(); } catch (e) {} Game.scene = new Prologue(this.A, { fromMenu: true }); window.__scene = Game.scene; }
-      else if (b.id === 'mini') { Game.scene = new MainMenu(this.A, 'mini'); window.__scene = Game.scene; }
+      else if (b.id === 'mini') { Game.scene = new MiniChar(this.A); window.__scene = Game.scene; }
+      else if (b.id === 'photos') { const M = () => { Game.scene = new MainMenu(this.A, 'menu'); window.__scene = Game.scene; }; const al = new FamilyAlbum(this.A, 'alexa', M, FT_ALL); al.backKey = 'mn_menu'; Game.scene = al; window.__scene = Game.scene; }
       else { finalGo(new FinalWorld(this.A, 'alexa')); }
     } else if (hit(this.back)) { Game.scene = new MainMenu(this.A, 'menu'); window.__scene = Game.scene; }
   }
@@ -5871,8 +5908,7 @@ class MainMenu {
       ctx.font = '700 26px ' + FONT; ctx.lineWidth = 6; ctx.strokeText(T('mn_sub'), 640, 178, 1100); ctx.fillText(T('mn_sub'), 640, 178, 1100);
       this.btns.forEach(b => {
         P.panel.call(this, ctx, b.x, b.y, b.w, b.h, 44, b.c1, b.c2, '#fff');
-        ctx.fillStyle = '#3B2412'; ctx.font = '800 38px ' + TITLE_FONT; ctx.fillText(T(b.k), 640, b.y + 38, 540);
-        ctx.fillStyle = 'rgba(59,36,18,.8)'; ctx.font = '700 21px ' + FONT; ctx.fillText(T(b.s), 640, b.y + 72, 540);
+        ctx.fillStyle = '#3B2412'; ctx.font = '800 42px ' + TITLE_FONT; ctx.fillText(T(b.k), 640, b.y + b.h / 2 + 2, 540);
       });
     } else {
       const big = this.mode === 'end';
@@ -5887,6 +5923,203 @@ class MainMenu {
     P.drawMute.call(this, ctx);
   }
   wrapTxt(ctx, t, x, y, mw, lh) { const w = t.split(' '), L = []; let c = ''; w.forEach(s => { const n = c ? c + ' ' + s : s; if (ctx.measureText(n).width > mw && c) { L.push(c); c = s; } else c = n; }); L.push(c); L.forEach((s, i) => { ctx.strokeText(s, x, y + i * lh); ctx.fillText(s, x, y + i * lh); }); }
+}
+
+</script>
+<script>
+/* MINI GAMES: character picker (Alexa = endless, Enzo = harder but limited, Roma = easier and limited), game list, photo puzzle, photo memory,
+   and the congratulation screen with Èric's illustrated character. Photos are the family album (ph_NN.webp). */
+Object.assign(STR, {
+  mg_soon: { ca: 'Aviat', en: 'Coming soon', ko: '곧 만나요', sv: 'Kommer snart' },
+  mg_who: { ca: 'Qui juga?', en: 'Who is playing?', ko: '누가 할까요?', sv: 'Vem spelar?' },
+  mg_pick: { ca: 'Tria un minijoc', en: 'Pick a mini game', ko: '미니 게임을 고르세요', sv: 'Välj ett minispel' },
+  mg_puzzle: { ca: 'Puzle de fotos', en: 'Photo puzzle', ko: '사진 퍼즐', sv: 'Fotopussel' },
+  mg_memory: { ca: 'Memory de fotos', en: 'Photo memory', ko: '사진 짝 맞추기', sv: 'Fotomemory' },
+  mg_bots: { ca: 'Carrera de bots', en: 'Boat race', ko: '보트 경주', sv: 'Båtrace' },
+  mg_tio: { ca: 'Tió caga torró', en: 'Tió poops treats', ko: '티오 선물 쏟기', sv: 'Tión bajsar godis' },
+  mg_map: { ca: 'Mapa', en: 'Map', ko: '지도', sv: 'Karta' },
+  mg_quiz: { ca: 'Qui és qui?', en: 'Who is who?', ko: '누구일까요?', sv: 'Vem är vem?' },
+  mg_order: { ca: 'Ordena la família', en: 'Order the family', ko: '가족 나무 맞추기', sv: 'Ordna familjen' },
+  mg_level: { ca: 'Nivell', en: 'Level', ko: '레벨', sv: 'Nivå' },
+  mg_great: { ca: 'Molt bé!', en: 'Well done!', ko: '잘했어요!', sv: 'Bra jobbat!' },
+  mg_next: { ca: 'Següent', en: 'Next', ko: '다음', sv: 'Nästa' },
+  mg_continue: { ca: 'Continuar', en: 'Keep playing', ko: '계속하기', sv: 'Fortsätt' },
+  mg_congrats: { ca: 'Felicitats! Ho has aconseguit!', en: 'Congratulations! You did it!', ko: '축하해요! 해냈어요!', sv: 'Grattis! Du klarade det!' },
+  mg_from: { ca: 'Una abraçada gran, l\'Èric aka Er Samchung', en: 'A big hug, Èric aka Er Samchung', ko: '큰 포옹을 보내요, 에릭 aka Er Samchung', sv: 'En stor kram, Èric aka Er Samchung' }
+});
+const MINI = { who: 'alexa' };
+const MINI_LV = {
+  puzzle: { roma: [[2, 2], [2, 2], [2, 3], [3, 2], [3, 3], [3, 3]], enzo: [[2, 3], [3, 3], [3, 4], [4, 4], [4, 4], [4, 5], [5, 5], [5, 5]], alexa: [[3, 3], [3, 4], [4, 4], [4, 5], [5, 5], [5, 6], [6, 6], [6, 7], [7, 7]] },
+  memory: { roma: [2, 3, 3, 4, 5, 6], enzo: [3, 4, 5, 6, 8, 9, 10, 12], alexa: [4, 5, 6, 8, 10, 12, 14, 16, 18, 20] }
+};
+const MINI_NAME = { alexa: 'Alexa', enzo: 'Enzo', roma: 'Roma' };
+const MINI_COL = { alexa: ['#ffd36a', '#e9a21e'], enzo: ['#7fc8f0', '#3c8fc4'], roma: ['#f0a3b8', '#c0587a'] };
+function miniShuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+async function miniPhotos(n) {
+  const pool = miniShuffle(PH_ORDER.slice()), got = [];
+  while (got.length < n && pool.length) {
+    const batch = pool.splice(0, n - got.length + 2);
+    const r = await Promise.all(batch.map(id => Game.loadImage(Game.src('ph_' + String(id).padStart(2, '0') + '.webp')).then(im => ({ id, im })).catch(() => null)));
+    r.forEach(x => { if (x && got.length < n) got.push(x); });
+  }
+  return got;
+}
+function miniNext(A, who, game, round) {   // what comes after a finished round
+  const lv = MINI_LV[game][who], nxt = round + 1;
+  if (nxt >= lv.length) return new MiniWin(A, who, game, 'final');
+  return game === 'puzzle' ? new MiniPuzzle(A, who, nxt) : new MiniMemory(A, who, nxt);
+}
+class MiniBase {
+  constructor(A, who) { this.A = A; this.who = who; this.t = 0; this.fade = 1; this.P = Prologue.prototype; this.parts = []; }
+  hit(b, x, y) { return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h; }
+  go(s) { Game.scene = s; window.__scene = s; }
+  bg(ctx) { const g = ctx.createLinearGradient(0, 0, 0, 720); g.addColorStop(0, '#16235a'); g.addColorStop(1, '#6a3a52'); ctx.fillStyle = g; ctx.fillRect(0, 0, 1280, 720); }
+  txt(ctx, s, x, y, size, max, fill) { ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(5, size / 6); ctx.strokeStyle = '#1e0c04'; ctx.fillStyle = fill || '#fff3da'; ctx.font = '800 ' + size + 'px ' + TITLE_FONT; ctx.strokeText(s, x, y, max); ctx.fillText(s, x, y, max); }
+  btn(ctx, b, label, c, size) { this.P.panel.call(this, ctx, b.x, b.y, b.w, b.h, Math.min(40, b.h / 2), c[0], c[1], '#fff'); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#3B2412'; ctx.font = '800 ' + (size || 28) + 'px ' + TITLE_FONT; ctx.fillText(label, b.x + b.w / 2, b.y + b.h / 2 + 2, b.w - 24); }
+  backBtn() { return { x: 24, y: 20, w: 170, h: 56 }; }
+  confetti(n) { for (let i = 0; i < n; i++) this.parts.push({ x: 200 + Math.random() * 880, y: -20 - Math.random() * 200, vx: (Math.random() - 0.5) * 120, vy: 120 + Math.random() * 200, c: ['#ffd36a', '#e5573a', '#4aa874', '#7fc8f0', '#f0a3b8'][i % 5], r: Math.random() * 6 }); }
+  upd(dt) { this.t += dt; this.fade = Math.max(0, this.fade - dt * 1.6); this.parts.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.r += dt * 6; }); this.parts = this.parts.filter(p => p.y < 760); }
+  drawFx(ctx) {
+    this.parts.forEach(p => { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c; ctx.fillRect(-6, -3, 12, 6); ctx.restore(); });
+    if (this.fade > 0) { ctx.fillStyle = 'rgba(10,6,4,' + this.fade.toFixed(3) + ')'; ctx.fillRect(0, 0, 1280, 720); }
+    this.P.drawMute.call(this, ctx);
+  }
+  muteTap(x, y) { if (Math.hypot(x - 1240, y - 40) < 34) { Game.muted = !Game.muted; return true; } return false; }
+}
+class MiniChar extends MiniBase {
+  constructor(A) { super(A, 'alexa'); this.cards = ['alexa', 'enzo', 'roma'].map((id, i) => ({ id, x: 150 + i * 350, y: 190, w: 320, h: 400 })); this.back = this.backBtn(); }
+  update(dt) { this.upd(dt); }
+  tap(x, y) {
+    if (this.muteTap(x, y)) return;
+    if (this.hit(this.back, x, y)) return this.go(new MainMenu(this.A, 'menu'));
+    const c = this.cards.find(c => this.hit(c, x, y)); if (c) { Sfx.pop && Sfx.pop(); MINI.who = c.id; this.go(new MiniGames(this.A, c.id)); }
+  }
+  draw(ctx) {
+    this.bg(ctx); this.txt(ctx, T('mg_who'), 640, 110, 64, 900);
+    this.cards.forEach((c, i) => {
+      const bob = Math.sin(this.t * 2 + i) * 4;
+      this.P.panel.call(this, ctx, c.x, c.y + bob, c.w, c.h, 40, MINI_COL[c.id][0], MINI_COL[c.id][1], '#fff');
+      TreeCard.prototype.portrait.call(this, ctx, c.id, c.x + c.w / 2, c.y + bob + 160, 110, 'idle_01', false);
+      this.txt(ctx, MINI_NAME[c.id], c.x + c.w / 2, c.y + bob + 320, 52, 280, '#fff3da');
+    });
+    this.btn(ctx, this.back, '‹ ' + T('mn_menu'), ['#ffd36a', '#e9a21e'], 24); this.drawFx(ctx);
+  }
+}
+class MiniGames extends MiniBase {
+  constructor(A, who) {
+    super(A, who); this.back = this.backBtn();
+    this.items = [['puzzle', 1, '#ffd36a', '#e9a21e'], ['memory', 1, '#8fd18a', '#3f9a4e'], ['bots', 0, '#7fc8f0', '#3c8fc4'], ['tio', 0, '#f0a3b8', '#c0587a'], ['map', 0, '#ffd36a', '#e9a21e'], ['quiz', 0, '#8fd18a', '#3f9a4e'], ['order', 0, '#7fc8f0', '#3c8fc4']].map((g, i) => ({ id: g[0], on: g[1], c: [g[2], g[3]], x: 120 + (i % 3) * 350, y: 200 + Math.floor(i / 3) * 150, w: 320, h: 120 }));
+  }
+  update(dt) { this.upd(dt); }
+  tap(x, y) {
+    if (this.muteTap(x, y)) return;
+    if (this.hit(this.back, x, y)) return this.go(new MiniChar(this.A));
+    const g = this.items.find(g => this.hit(g, x, y)); if (!g || !g.on) return; Sfx.pop && Sfx.pop();
+    this.go(g.id === 'puzzle' ? new MiniPuzzle(this.A, this.who, 0) : new MiniMemory(this.A, this.who, 0));
+  }
+  draw(ctx) {
+    this.bg(ctx); this.txt(ctx, T('mg_pick'), 640, 110, 58, 900);
+    TreeCard.prototype.portrait.call(this, ctx, this.who, 1130, 120, 56, 'idle_01', false);
+    this.items.forEach(g => { ctx.globalAlpha = g.on ? 1 : 0.45; this.btn(ctx, g, T('mg_' + g.id), g.c, 30); if (!g.on) { ctx.fillStyle = '#3B2412'; ctx.font = '700 19px ' + FONT; ctx.fillText(T('mg_soon'), g.x + g.w / 2, g.y + g.h - 22); } ctx.globalAlpha = 1; });
+    this.btn(ctx, this.back, '‹ ' + T('mn_menu'), ['#ffd36a', '#e9a21e'], 24); this.drawFx(ctx);
+  }
+}
+class MiniPuzzle extends MiniBase {
+  constructor(A, who, round) {
+    super(A, who); this.round = round; const lv = MINI_LV.puzzle[who]; [this.cols, this.rows] = lv[Math.min(round, lv.length - 1)];
+    this.ready = false; this.sel = -1; this.solved = 0; this.back = this.backBtn(); this.nextB = { x: 500, y: 640, w: 280, h: 64 };
+    miniPhotos(1).then(r => { if (!r.length) return; this.id = r[0].id; const im = r[0].im, k = Math.min(980 / im.width, 520 / im.height); this.im = im; this.w = im.width * k; this.h = im.height * k; this.ox = 640 - this.w / 2; this.oy = 125 + (520 - this.h) / 2 + 20;
+      const n = this.cols * this.rows; let p; do { p = miniShuffle([...Array(n).keys()]); } while (p.every((v, i) => v === i)); this.p = p; this.ready = true; });
+  }
+  update(dt) { this.upd(dt); if (this.solved) this.solved += dt; }
+  cell(i) { const cw = this.w / this.cols, ch = this.h / this.rows; return { x: this.ox + (i % this.cols) * cw, y: this.oy + Math.floor(i / this.cols) * ch, w: cw, h: ch }; }
+  tap(x, y) {
+    if (this.muteTap(x, y)) return;
+    if (this.hit(this.back, x, y)) return this.go(new MiniGames(this.A, this.who));
+    if (!this.ready) return;
+    if (this.solved) { if (this.solved > 0.8 && this.hit(this.nextB, x, y)) this.go(miniNext(this.A, this.who, 'puzzle', this.round)); return; }
+    const n = this.cols * this.rows; let i = -1; for (let k = 0; k < n; k++) if (this.hit(this.cell(k), x, y)) i = k; if (i < 0) return;
+    if (this.p[i] === i) return;   // already in place
+    if (this.sel < 0) { this.sel = i; Sfx.tap && Sfx.tap(); return; }
+    if (this.sel === i) { this.sel = -1; return; }
+    [this.p[this.sel], this.p[i]] = [this.p[i], this.p[this.sel]]; this.sel = -1; Sfx.pop && Sfx.pop();
+    if (this.p.every((v, k) => v === k)) { this.solved = 0.001; Sfx.twinkle && Sfx.twinkle(); this.confetti(60); }
+  }
+  draw(ctx) {
+    this.bg(ctx); this.txt(ctx, T('mg_level') + ' ' + (this.round + 1) + ' / ' + MINI_LV.puzzle[this.who].length, 640, 40, 40, 500);
+    if (this.ready) {
+      const im = this.im, n = this.cols * this.rows, sw = im.width / this.cols, sh = im.height / this.rows;
+      ctx.fillStyle = '#f3ead6'; ctx.fillRect(this.ox - 12, this.oy - 12, this.w + 24, this.h + 24);
+      if (this.solved) ctx.drawImage(im, this.ox, this.oy, this.w, this.h);
+      else for (let i = 0; i < n; i++) {
+        const s = this.p[i], c = this.cell(i), g = 1;
+        ctx.drawImage(im, (s % this.cols) * sw, Math.floor(s / this.cols) * sh, sw, sh, c.x + g, c.y + g, c.w - 2 * g, c.h - 2 * g);
+        if (s === i) { ctx.strokeStyle = 'rgba(74,168,116,.95)'; ctx.lineWidth = 3; ctx.strokeRect(c.x + 2, c.y + 2, c.w - 4, c.h - 4); }
+        else { ctx.strokeStyle = 'rgba(30,12,4,.55)'; ctx.lineWidth = 2; ctx.strokeRect(c.x, c.y, c.w, c.h); }
+        if (i === this.sel) { ctx.strokeStyle = '#ffd36a'; ctx.lineWidth = 6; ctx.strokeRect(c.x + 3, c.y + 3, c.w - 6, c.h - 6); }
+      }
+      if (this.solved) { this.txt(ctx, T('mg_great'), 640, 92, 34, 400, '#ffe28a'); if (this.solved > 0.8) this.btn(ctx, this.nextB, T('mg_next') + ' ›', ['#4aa874', '#1f6444'], 30); }
+    }
+    this.btn(ctx, this.back, '‹ ' + T('mn_menu').replace(/.*/, T('mn_menu')), ['#ffd36a', '#e9a21e'], 24); this.drawFx(ctx);
+  }
+}
+class MiniMemory extends MiniBase {
+  constructor(A, who, round) {
+    super(A, who); this.round = round; const lv = MINI_LV.memory[who]; this.pairs = lv[Math.min(round, lv.length - 1)];
+    this.ready = false; this.open = []; this.done = 0; this.wait = 0; this.won = 0; this.back = this.backBtn(); this.nextB = { x: 500, y: 650, w: 280, h: 60 };
+    miniPhotos(this.pairs).then(r => {
+      this.pairs = r.length; const cards = []; r.forEach(q => { cards.push({ q, f: 0, m: 0 }, { q, f: 0, m: 0 }); }); miniShuffle(cards);
+      const n = cards.length; let best = 0, bc = 2; for (let c = 2; c <= 8; c++) { const rr = Math.ceil(n / c), s = Math.min(900 / c, 500 / rr); if (s > best) { best = s; bc = c; } }
+      const rows = Math.ceil(n / bc), sz = Math.min(210, best) - 10, gx = sz + 10;
+      cards.forEach((c, i) => { const col = i % bc, row = Math.floor(i / bc), inRow = Math.min(bc, n - row * bc); c.s = sz; c.x = 640 - inRow * gx / 2 + col * gx + 5; c.y = 130 + (500 - rows * gx) / 2 + row * gx + 15; });
+      this.cards = cards; this.ready = true;
+    });
+  }
+  update(dt) {
+    this.upd(dt);
+    if (this.ready) this.cards.forEach(c => { const tgt = (c.f || c.m) ? 1 : 0; c.a = (c.a || 0) + (tgt - (c.a || 0)) * Math.min(1, dt * 12); });
+    if (this.wait > 0) { this.wait -= dt; if (this.wait <= 0) { const [a, b] = this.open; if (a.q === b.q) { a.m = b.m = 1; this.done++; Sfx.twinkle && Sfx.twinkle(); if (this.done >= this.pairs) { this.won = 0.001; this.confetti(60); } } else { a.f = b.f = 0; } this.open = []; } }
+    if (this.won) this.won += dt;
+  }
+  tap(x, y) {
+    if (this.muteTap(x, y)) return;
+    if (this.hit(this.back, x, y)) return this.go(new MiniGames(this.A, this.who));
+    if (!this.ready) return;
+    if (this.won) { if (this.won > 0.8 && this.hit(this.nextB, x, y)) this.go(miniNext(this.A, this.who, 'memory', this.round)); return; }
+    if (this.wait > 0 || this.open.length > 1) return;
+    const c = this.cards.find(c => !c.f && !c.m && x >= c.x && x <= c.x + c.s && y >= c.y && y <= c.y + c.s); if (!c) return;
+    c.f = 1; this.open.push(c); Sfx.tap && Sfx.tap(); if (this.open.length === 2) this.wait = 0.9;
+  }
+  draw(ctx) {
+    this.bg(ctx); this.txt(ctx, T('mg_level') + ' ' + (this.round + 1) + ' / ' + MINI_LV.memory[this.who].length, 640, 40, 40, 500);
+    if (this.ready) this.cards.forEach(c => {
+      const a = c.a || 0, sx = Math.abs(Math.cos(a * Math.PI)), face = a > 0.5;
+      ctx.save(); ctx.translate(c.x + c.s / 2, c.y + c.s / 2); ctx.scale(Math.max(0.05, sx), 1); if (c.m) ctx.globalAlpha = 0.9;
+      if (face) { const im = c.q.im, m = Math.min(im.width, im.height); ctx.fillStyle = '#f3ead6'; ctx.fillRect(-c.s / 2 - 4, -c.s / 2 - 4, c.s + 8, c.s + 8); ctx.drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, -c.s / 2, -c.s / 2, c.s, c.s); if (c.m) { ctx.strokeStyle = '#4aa874'; ctx.lineWidth = 6; ctx.strokeRect(-c.s / 2, -c.s / 2, c.s, c.s); } }
+      else { ctx.fillStyle = '#e5573a'; ctx.strokeStyle = '#ffe28a'; ctx.lineWidth = 5; ctx.fillRect(-c.s / 2, -c.s / 2, c.s, c.s); ctx.strokeRect(-c.s / 2 + 6, -c.s / 2 + 6, c.s - 12, c.s - 12); ctx.fillStyle = '#ffe28a'; ctx.font = '800 ' + Math.round(c.s * 0.5) + 'px ' + TITLE_FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('?', 0, 4); }
+      ctx.restore();
+    });
+    if (this.won) { this.txt(ctx, T('mg_great'), 640, 92, 34, 400, '#ffe28a'); if (this.won > 0.8) this.btn(ctx, this.nextB, T('mg_next') + ' ›', ['#4aa874', '#1f6444'], 28); }
+    this.btn(ctx, this.back, '‹ ' + T('mn_menu'), ['#ffd36a', '#e9a21e'], 24); this.drawFx(ctx);
+  }
+}
+class MiniWin extends MiniBase {
+  constructor(A, who, game, kind, nxt) { super(A, who); this.game = game; this.kind = kind; this.nxt = nxt; this.confetti(120); this.again = 0; this.b1 = { x: 340, y: 610, w: 280, h: 70 }; this.b2 = { x: 660, y: 610, w: 280, h: 70 }; Sfx.twinkle && Sfx.twinkle(); }
+  update(dt) { this.upd(dt); this.again += dt; if (this.again > 1.2) { this.again = 0; this.confetti(25); } }
+  tap(x, y) {
+    if (this.muteTap(x, y)) return;
+    if (this.kind === 'milestone') { if (this.hit(this.b1, x, y)) return this.go(this.game === 'puzzle' ? new MiniPuzzle(this.A, this.who, this.nxt) : new MiniMemory(this.A, this.who, this.nxt)); if (this.hit(this.b2, x, y)) return this.go(new MiniGames(this.A, this.who)); }
+    else if (this.hit(this.b1, x, y) || this.hit(this.b2, x, y)) this.go(new MiniGames(this.A, this.who));
+  }
+  draw(ctx) {
+    this.bg(ctx); const t = this.t, f = this.A.eric.f[Math.floor(t * 3) % 2 ? 'cheer' : 'react_happy'] || this.A.eric.f.stand;
+    const g = ctx.createRadialGradient(640, 360, 20, 640, 360, 420); g.addColorStop(0, 'rgba(255,230,140,.45)'); g.addColorStop(1, 'rgba(255,230,140,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, 1280, 720);
+    const s = 1.0, by = 565 - Math.abs(Math.sin(t * 4)) * 40; ctx.drawImage(this.A.eric.img, f.x, f.y, f.w, f.h, 640 + f.ox * s, by + f.oy * s, f.w * s, f.h * s);
+    this.txt(ctx, T('mg_congrats'), 640, 100, 60, 1100); this.txt(ctx, MINI_NAME[this.who] + '!', 640, 168, 44, 600, '#ffe28a'); this.txt(ctx, T('mg_from'), 640, 580, 34, 900, '#fff3da');
+    if (this.kind === 'milestone') { this.btn(ctx, this.b1, T('mg_continue'), ['#4aa874', '#1f6444'], 28); this.btn(ctx, this.b2, T('mn_menu'), ['#ffd36a', '#e9a21e'], 28); }
+    else this.btn(ctx, this.b1.x === 340 ? { x: 500, y: 620, w: 280, h: 64 } : this.b1, T('mn_menu'), ['#ffd36a', '#e9a21e'], 28);
+    this.drawFx(ctx);
+  }
 }
 
 </script>
