@@ -44,7 +44,10 @@ const Game = (() => {
       Sfx.unlock();
       const p = pos(e); G.ptr.set(e.pointerId, p); G.hover = p; if (p.touch) G.touch = true;
       try { cv.setPointerCapture(e.pointerId); } catch (er) {}
-      if (G.paused) { G.paused = false; return; }
+      if (G.paused) {
+        if (G.toMenu && p.x > G.W / 2 - 190 && p.x < G.W / 2 + 190 && p.y > G.H / 2 + 125 && p.y < G.H / 2 + 195) { G.paused = false; G.ptr.clear(); G.toMenu(); return; }
+        G.paused = false; return;
+      }
       if (Math.hypot(p.x - 1176, p.y - 40) < 30) { G.paused = true; G.ptr.clear(); return; }
       if (G.scene && G.scene.tap) G.scene.tap(p.x, p.y);
     });
@@ -97,6 +100,7 @@ const Game = (() => {
         ctx.fillStyle = 'rgba(255,248,232,.95)'; for (const dx of [-28, 14]) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(G.W / 2 + dx - 8, G.H / 2 - 100, 22, 70, 6) : ctx.rect(G.W / 2 + dx - 8, G.H / 2 - 100, 22, 70); ctx.fill(); }
         ctx.font = '800 56px ' + (typeof TITLE_FONT !== 'undefined' ? TITLE_FONT : 'sans-serif'); ctx.fillStyle = '#fff3da'; const t1 = T('paused'), t2 = T('pausedTap'); ctx.strokeText(t1, G.W / 2, G.H / 2 + 20); ctx.fillText(t1, G.W / 2, G.H / 2 + 20);
         ctx.font = '800 30px ' + (typeof FONT !== 'undefined' ? FONT : 'sans-serif'); ctx.lineWidth = 6; ctx.strokeText(t2, G.W / 2, G.H / 2 + 80); ctx.fillText(t2, G.W / 2, G.H / 2 + 80);
+        if (G.toMenu) { ctx.fillStyle = '#ffd36a'; ctx.strokeStyle = '#3B2412'; ctx.lineWidth = 5; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(G.W / 2 - 190, G.H / 2 + 125, 380, 70, 35) : ctx.rect(G.W / 2 - 190, G.H / 2 + 125, 380, 70); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#3B2412'; ctx.font = '800 28px ' + (typeof TITLE_FONT !== 'undefined' ? TITLE_FONT : 'sans-serif'); ctx.fillText(T('mn_back'), G.W / 2, G.H / 2 + 161, 340); }
       }
     }
     requestAnimationFrame(tick);
@@ -556,11 +560,15 @@ class Prologue {
       yield* this.say('tio', D.mami ? 'second_h' : 'second_m', 'big_smile');
     } else {
     // title, then language
+      if (!(this.opt && this.opt.fromMenu)) {
       this.mode = 'title'; this.dimTarget = 0.42; this.fadeTarget = 0; this.buttons = [{ x: 0, y: 0, w: 1280, h: 720, id: 'start' }];
       yield () => this.choice === 'start'; this.choice = null;
       this.mode = 'lang'; this.dimTarget = 0.6; this.buttons = this.langButtons();
       yield () => this.choice;
-      if (this.choice) Game.setLang(this.choice); this.choice = null; this.mode = 'play'; this.buttons = [];
+      if (this.choice) Game.setLang(this.choice); this.choice = null;
+      yield 0.05; Game.scene = new MainMenu(this.A); window.__scene = Game.scene; return;   // language picked -> main menu
+      }
+      this.mode = 'play'; this.buttons = [];
       this.dimTarget = 0; this.dim = 0; this.fade = 1; this.fadeTarget = 0;
       yield 0.7;
       yield* this.say('narr', 'intro');
@@ -5813,9 +5821,73 @@ const FinalFlow = {
     charId = charId || 'alexa';
     const tree = () => finalGo(new FinalWorld(A, charId));
     const album = () => finalGo(new FamilyAlbum(A, charId, tree));
-    ({ credits: () => finalGo(new Credits(A, charId, tree)), tree, album }[stage || 'credits'] || tree)();
+    ({ credits: () => finalGo(new Credits(A, charId, () => finalGo(new MainMenu(A, 'end')))), tree, album }[stage || 'credits'] || tree)();
   }
 };
+
+</script>
+<script>
+/* Main menu (after the language), "The End" screen, mini-game placeholder, and the way back to the menu from the pause screen. */
+Object.assign(STR, {
+  mn_title: { ca: 'Memory Trip', en: 'Memory Trip', ko: 'Memory Trip', sv: 'Memory Trip' },
+  mn_sub: { ca: 'Una història a través de la família Kim García', en: 'A story through the Kim García family', ko: '김 가르시아 가족을 통한 이야기', sv: 'En berättelse genom familjen Kim García' },
+  mn_main: { ca: 'Joc principal', en: 'Main game', ko: '메인 게임', sv: 'Huvudspel' },
+  mn_main_s: { ca: 'L\'aventura completa', en: 'The full adventure', ko: '전체 모험', sv: 'Hela äventyret' },
+  mn_mini: { ca: 'Minijoc', en: 'Mini game', ko: '미니 게임', sv: 'Minispel' },
+  mn_mini_s: { ca: 'Aviat', en: 'Coming soon', ko: '곧 만나요', sv: 'Kommer snart' },
+  mn_tree: { ca: 'Arbre genealògic', en: 'Family tree', ko: '가족 나무', sv: 'Släktträd' },
+  mn_tree_s: { ca: 'Tota la família', en: 'The whole family', ko: '온 가족', sv: 'Hela familjen' },
+  mn_back: { ca: 'Tornar al menú', en: 'Back to menu', ko: '메뉴로 돌아가기', sv: 'Tillbaka till menyn' },
+  mn_end: { ca: 'Fi', en: 'The End', ko: '끝', sv: 'Slut' },
+  mn_soon: { ca: 'Aquí hi haurà un minijoc amb les fotos de la família. Aviat!', en: 'A mini game made with the family photos will live here. Coming soon!', ko: '가족 사진으로 만든 미니 게임이 여기에 생길 거예요. 곧 만나요!', sv: 'Här kommer ett minispel med familjens foton. Snart!' }
+});
+
+class MainMenu {
+  constructor(A, mode) {
+    this.A = A; this.mode = mode || 'menu'; this.t = 0; this.fade = 1; this.go = null;
+    this.stars = Array.from({ length: 70 }, () => ({ x: Math.random() * 1280, y: Math.random() * 720, r: 0.8 + Math.random() * 2, p: Math.random() * 6 }));
+    this.btns = [{ id: 'main', y: 270, c1: '#ffd36a', c2: '#e9a21e', k: 'mn_main', s: 'mn_main_s' }, { id: 'mini', y: 390, c1: '#7fc8f0', c2: '#3c8fc4', k: 'mn_mini', s: 'mn_mini_s' }, { id: 'tree', y: 510, c1: '#8fd18a', c2: '#3f9a4e', k: 'mn_tree', s: 'mn_tree_s' }].map(b => Object.assign(b, { x: 340, w: 600, h: 96 }));
+    this.back = { x: 440, y: 560, w: 400, h: 80 };
+    if (this.mode === 'end') { this.endBtn = this.back; }
+  }
+  update(dt) { this.t += dt; this.fade = Math.max(0, this.fade - dt * 1.6); }
+  tap(x, y) {
+    if (Math.hypot(x - 1240, y - 40) < 34) { Game.muted = !Game.muted; return; }
+    const hit = b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+    if (this.mode === 'menu') {
+      const b = this.btns.find(hit); if (!b) return; Sfx.pop && Sfx.pop();
+      if (b.id === 'main') { try { JOURNEY.reset(); } catch (e) {} Game.scene = new Prologue(this.A, { fromMenu: true }); window.__scene = Game.scene; }
+      else if (b.id === 'mini') { Game.scene = new MainMenu(this.A, 'mini'); window.__scene = Game.scene; }
+      else { finalGo(new FinalWorld(this.A, 'alexa')); }
+    } else if (hit(this.back)) { Game.scene = new MainMenu(this.A, 'menu'); window.__scene = Game.scene; }
+  }
+  draw(ctx) {
+    const g = ctx.createLinearGradient(0, 0, 0, 720); g.addColorStop(0, '#16235a'); g.addColorStop(1, '#6a3a52'); ctx.fillStyle = g; ctx.fillRect(0, 0, 1280, 720);
+    this.stars.forEach(s => { ctx.globalAlpha = 0.45 + 0.45 * Math.sin(this.t * 1.5 + s.p); ctx.fillStyle = '#fff3c4'; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.3); ctx.fill(); }); ctx.globalAlpha = 1;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#1e0c04'; ctx.fillStyle = '#fff3da';
+    const P = Prologue.prototype;
+    if (this.mode === 'menu') {
+      ctx.font = '800 76px ' + TITLE_FONT; ctx.lineWidth = 12; ctx.strokeText(T('mn_title'), 640, 110); ctx.fillText(T('mn_title'), 640, 110);
+      ctx.font = '700 26px ' + FONT; ctx.lineWidth = 6; ctx.strokeText(T('mn_sub'), 640, 178, 1100); ctx.fillText(T('mn_sub'), 640, 178, 1100);
+      this.btns.forEach(b => {
+        P.panel.call(this, ctx, b.x, b.y, b.w, b.h, 44, b.c1, b.c2, '#fff');
+        ctx.fillStyle = '#3B2412'; ctx.font = '800 38px ' + TITLE_FONT; ctx.fillText(T(b.k), 640, b.y + 38, 540);
+        ctx.fillStyle = 'rgba(59,36,18,.8)'; ctx.font = '700 21px ' + FONT; ctx.fillText(T(b.s), 640, b.y + 72, 540);
+      });
+    } else {
+      const big = this.mode === 'end';
+      ctx.font = '800 ' + (big ? 120 : 64) + 'px ' + TITLE_FONT; ctx.lineWidth = 12; ctx.fillStyle = '#fff3da';
+      const t = big ? T('mn_end') : T('mn_mini');
+      ctx.strokeText(t, 640, big ? 250 : 150); ctx.fillText(t, 640, big ? 250 : 150);
+      if (!big) { ctx.font = '700 32px ' + FONT; ctx.lineWidth = 7; this.wrapTxt(ctx, T('mn_soon'), 640, 290, 900, 46); }
+      P.panel.call(this, ctx, this.back.x, this.back.y, this.back.w, this.back.h, 40, '#ffd36a', '#e9a21e', '#fff');
+      ctx.fillStyle = '#3B2412'; ctx.font = '800 30px ' + TITLE_FONT; ctx.fillText(T('mn_back'), 640, this.back.y + 42, 360);
+    }
+    if (this.fade > 0) { ctx.fillStyle = 'rgba(10,6,4,' + this.fade.toFixed(3) + ')'; ctx.fillRect(0, 0, 1280, 720); }
+    P.drawMute.call(this, ctx);
+  }
+  wrapTxt(ctx, t, x, y, mw, lh) { const w = t.split(' '), L = []; let c = ''; w.forEach(s => { const n = c ? c + ' ' + s : s; if (ctx.measureText(n).width > mw && c) { L.push(c); c = s; } else c = n; }); L.push(c); L.forEach((s, i) => { ctx.strokeText(s, x, y + i * lh); ctx.fillText(s, x, y + i * lh); }); }
+}
 
 </script>
 <script>
@@ -5844,6 +5916,8 @@ const FinalFlow = {
     Game.assets = A;
     if (msg) msg.style.display = 'none';
     const h = location.hash.replace('#', '') || window.START || '';
+    Game.toMenu = () => { try { if (Game.scene && Game.scene.aud) Game.scene.aud.pause(); } catch (e) {} try { Voice.stop(); } catch (e) {} Game.scene = new MainMenu(A); window.__scene = Game.scene; };
+    if (h === 'menu' || h === 'menuend' || h === 'menumini') { Game.start({ update() {}, draw() {} }); Game.scene = new MainMenu(A, h === 'menuend' ? 'end' : h === 'menumini' ? 'mini' : 'menu'); window.__scene = Game.scene; return; }
     if (h === 'final' || h === 'credits' || h === 'album' || h === 'ftree') { Game.start({ update() {}, draw() {} }); return void FinalFlow.start(A, 'alexa', h === 'album' ? 'album' : h === 'ftree' ? 'tree' : 'credits'); }
     if (h.startsWith('s3')) {   // dev: #s3 (map), #s3race, #s3gate, #s3ober, #s3park, #s3thielen, #s3home, #s3arrive, #s3bday, #s3end, #s3tree
       Game.start({ update() {}, draw() {} }); BerlinFlow.start(A, 'alexa', h.slice(2) || 'map');
