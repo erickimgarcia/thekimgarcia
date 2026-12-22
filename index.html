@@ -386,7 +386,7 @@ const Voice = {
   playing() {   // a missing / unreadable file must never keep a dialog (or the level) waiting: the line then shows as text only
     const e = this.el; if (!(e && this.started && !e.ended && !e.paused)) return false;
     if (e.error || e.networkState === 3) return false;
-    if (e.readyState < 2 && performance.now() - (this.t0 || 0) > 3500) return false;
+    if (e.readyState < 2 && performance.now() - (this.t0 || 0) > 12000) return false;
     return true;
   },
   talking() { const d = Game.scene && Game.scene.dialog; return !!(d && d === this.cur && d.spk === 'tio' && this.playing()); },
@@ -404,7 +404,12 @@ const Voice = {
     if (el) el.muted = !!G.muted;
     if (d) {
       if (this.cue) { this.stop(); }
-      if (d !== this.cur) { this.stop(); this.cur = d; this.started = false; }
+      if (this.cur && d !== this.cur && this.started && this.playing() && this.keyFor(this.cur)) {
+        this.pend = d; G.scene.dialog = this.cur;   // a new box replaced one whose voice is still playing: let the voice finish first
+        return this.tick(G);
+      }
+      if (this.pend && d === this.cur && !this.playing()) { G.scene.dialog = this.pend; this.pend = null; return this.tick(G); }
+      if (d !== this.cur) { this.pend = null; this.stop(); this.cur = d; this.started = false; }
       if (!this.started && this.ok) { const key = this.keyFor(d); if (key) { this.started = true; this.play(d.spk === 'tio' ? 'tio' : 'narr', key); } else this.started = true; }
       if (this.started && el && d.auto) {
         if (this.playing()) d.t = Math.min(d.t, 0);   // keep the box up until the voice finishes
@@ -412,7 +417,7 @@ const Voice = {
       }
       return;
     }
-    if (this.cur) { this.stop(); }
+    if (this.cur) { this.pend = null; this.stop(); }
     const cue = G.scene && G.scene.narrCue ? G.scene.narrCue() : null;
     if (cue !== this.cue) {
       this.stop(); this.cue = cue; this.started = false;
