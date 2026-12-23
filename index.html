@@ -4744,7 +4744,7 @@ class StockholmRace {
     const w = S1_W[t] * U / (t === 'bridge_c' ? 1 : 1), h = im.height * w / im.width;
     if (X + w / 2 < -20 || X - w / 2 > 1300) return;
     const dy = (sp.dy || 0) * U; if (dy) { ctx.fillStyle = '#d3c6a2'; ctx.fillRect(X - w / 2, y - dy - 2, w, dy + 2); } ctx.drawImage(im, X - w / 2, y - h - dy, w, h);
-    if (t === 'arrival_pier' && (this.state === 'arrive' || p.U > 0.2)) { this.geo.x = X - w * 0.22; this.geo.y = y - h * 0.4; this.geo.s = Math.max(0.03, 1.1 * U); if (this.state === 'arrive') { const g = this.geo; g.y -= Math.abs(Math.sin(this.t * 6)) * 34 * U; g.x += Math.sin(this.t * 3) * 10 * U; } this.geo.draw(ctx); if (this.extra) this.extra.forEach((e, i) => { const a = e.a, g = this.geo; a.pose(this.state === 'arrive' ? (Math.floor(this.t * 2.8 + i * 0.7) % 2 ? 'react_happy' : 'cheer') : 'stand'); a.x = g.x + e.dx * w * 0.5 * (g.s / 1.1 / Math.max(U, 0.001) || 0) * 0 + e.dx * g.s * 120; a.y = g.y + e.dy * g.s * 40 + (this.state === 'arrive' ? -Math.abs(Math.sin(this.t * (5 + i * 0.4) + i)) * 26 * U : 0); a.s = g.s * e.s; a.draw(ctx); }); }
+    if (t === 'arrival_pier' && (this.state === 'arrive' || p.U > 0.2)) { this.geo.x = X - w * 0.22; this.geo.y = y - h * 0.4; this.geo.s = Math.max(0.03, 1.1 * U); if (this.state === 'arrive') { const g = this.geo; g.y -= Math.abs(Math.sin(this.t * 6)) * 34 * U; g.x += Math.sin(this.t * 3) * 10 * U; } this.geo.draw(ctx); if (this.extra) this.extra.forEach((e, i) => { const a = e.a, g = this.geo; fpose(a, e.id, this.state === 'arrive' ? (Math.floor(this.t * 2.8 + i * 0.7) % 2 ? 'react_happy' : 'cheer') : 'stand'); a.x = g.x + e.dx * w * 0.5 * (g.s / 1.1 / Math.max(U, 0.001) || 0) * 0 + e.dx * g.s * 120; a.y = g.y + e.dy * g.s * 40 + (this.state === 'arrive' ? -Math.abs(Math.sin(this.t * (5 + i * 0.4) + i)) * 26 * U : 0); a.s = g.s * e.s; a.draw(ctx); }); }
   }
   orb(ctx, x, y, r, a) {   // light, almost neon blue memory bubble
     ctx.save(); ctx.globalAlpha = a; const g = ctx.createRadialGradient(x, y, r * 0.2, x, y, r * 2.2); g.addColorStop(0, 'rgba(140,245,255,.55)'); g.addColorStop(1, 'rgba(140,245,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 2.2, 0, 6.3); ctx.fill();
@@ -4839,6 +4839,8 @@ const StockholmFlow = {
     ({ race, end, tree, bday }[st] || race)();
   }
 };
+
+function fpose(a, id, p) { if (id === 'mami' || id === 'harabogi') a.pose(p === 'stand' ? 'neutral_smile' : 'laughing'); else a.pose(p); }
 
 </script>
 <script>
@@ -5026,7 +5028,7 @@ class AndorraRace {
     const w = S2_W[t] * U, h = im.height * w / im.width;
     if (X + w / 2 < -20 || X - w / 2 > 1300) return;
     const dy = (sp.dy || 0) * U; if (dy) { ctx.fillStyle = '#d3c6a2'; ctx.fillRect(X - w / 2, y - dy - 2, w, dy + 2); } ctx.drawImage(im, X - w / 2, y - h - dy, w, h);
-    if (t === 'ph_home') FAMILY.forEach((f, i) => { const a = this.fam[i]; const ar = this.state === 'arrive'; a.pose(ar ? (Math.floor(this.t * 2.8 + i * 0.7) % 2 ? 'react_happy' : 'cheer') : 'stand'); a.x = X - w / 2 + f.o * w + (ar ? Math.sin(this.t * 3 + i) * 10 * U : 0); a.y = y + 14 * U - (ar ? Math.abs(Math.sin(this.t * (5.5 + (i % 3) * 0.5) + i * 1.3)) * 36 * U : 0); a.s = f.s * 2.5 * U; a.draw(ctx); }); if (t === 'ph_home' && this.extra) this.extra.forEach((e, i) => { const a = e.a, ar = this.state === 'arrive'; a.pose(ar ? (Math.floor(this.t * 2.8 + i * 0.9) % 2 ? 'react_happy' : 'cheer') : 'stand'); a.x = X - w / 2 + e.o * w + (ar ? Math.sin(this.t * 3 + i) * 10 * U : 0); a.y = y + 14 * U - (ar ? Math.abs(Math.sin(this.t * 5.5 + i * 1.3)) * 36 * U : 0); a.s = e.s * 2.5 * U; a.draw(ctx); });   // the family waits together in front of the house
+    if (t === 'ph_home') FAMILY.forEach((f, i) => { const a = this.fam[i]; const ar = this.state === 'arrive'; a.pose(ar ? (Math.floor(this.t * 2.8 + i * 0.7) % 2 ? 'react_happy' : 'cheer') : 'stand'); a.x = X - w / 2 + f.o * w + (ar ? Math.sin(this.t * 3 + i) * 10 * U : 0); a.y = y + 14 * U - (ar ? Math.abs(Math.sin(this.t * (5.5 + (i % 3) * 0.5) + i * 1.3)) * 36 * U : 0); a.s = f.s * 2.5 * U; a.draw(ctx); }); if (t === 'ph_home' && this.extra) this.extra.forEach((e, i) => { const a = e.a, ar = this.state === 'arrive'; fpose(a, e.id, ar ? (Math.floor(this.t * 2.8 + i * 0.9) % 2 ? 'react_happy' : 'cheer') : 'stand'); a.x = X - w / 2 + e.o * w + (ar ? Math.sin(this.t * 3 + i) * 10 * U : 0); a.y = y + 14 * U - (ar ? Math.abs(Math.sin(this.t * 5.5 + i * 1.3)) * 36 * U : 0); a.s = e.s * 2.5 * U; a.draw(ctx); });   // the family waits together in front of the house
   }
   orb(ctx, x, y, r, a) {   // light, almost neon blue memory bubble
     ctx.save(); ctx.globalAlpha = a; const g = ctx.createRadialGradient(x, y, r * 0.2, x, y, r * 2.2); g.addColorStop(0, 'rgba(140,245,255,.55)'); g.addColorStop(1, 'rgba(140,245,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 2.2, 0, 6.3); ctx.fill();
@@ -6015,7 +6017,7 @@ class MiniChar extends MiniBase {
 class MiniGames extends MiniBase {
   constructor(A, who) {
     super(A, who); this.back = this.backBtn();
-    this.items = [['puzzle', 1, '#ffd36a', '#e9a21e'], ['memory', 1, '#8fd18a', '#3f9a4e'], ['bots', 1, '#7fc8f0', '#3c8fc4'], ['tio', 1, '#f0a3b8', '#c0587a']].map((g, i) => ({ id: g[0], on: g[1], c: [g[2], g[3]], x: 190 + (i % 2) * 500, y: 210 + Math.floor(i / 2) * 190, w: 400, h: 150 }));
+    this.items = [['puzzle', 1, '#ffd36a', '#e9a21e'], ['memory', 1, '#8fd18a', '#3f9a4e'], ['bots', 1, '#7fc8f0', '#3c8fc4'], ['tio', 1, '#f0a3b8', '#c0587a'], ['simon', 1, '#c9a0e8', '#7d4aa8']].map((g, i) => ({ id: g[0], on: g[1], c: [g[2], g[3]], x: (i < 3 ? 60 : 260) + (i < 3 ? i : i - 3) * 400, y: 230 + (i < 3 ? 0 : 1) * 190, w: 360, h: 150 }));
   }
   update(dt) { this.upd(dt); }
   tap(x, y) {
@@ -6146,6 +6148,9 @@ Object.assign(STR, {
   mg_time: { ca: 'Temps', en: 'Time', ko: '시간', sv: 'Tid' },
   mg_bubbles: { ca: 'Bombolles', en: 'Bubbles', ko: '방울', sv: 'Bubblor' },
   mg_best: { ca: 'Rècord', en: 'Best', ko: '최고 기록', sv: 'Rekord' },
+  mg_perfect: { ca: 'Perfecte!', en: 'Perfect!', ko: '완벽해요!', sv: 'Perfekt!' },
+  mg_good: { ca: 'Bé!', en: 'Good!', ko: '좋아요!', sv: 'Bra!' },
+  mg_combo: { ca: 'Ratxa', en: 'Streak', ko: '연속', sv: 'Svit' },
   mg_tap: { ca: 'Toca quan el caramel arribi al cercle!', en: 'Tap when the candy reaches the circle!', ko: '사탕이 동그라미에 오면 누르세요!', sv: 'Tryck när godiset når cirkeln!' },
   mg_whereis: { ca: 'On és…', en: 'Where is…', ko: '어디일까요…', sv: 'Var ligger…' },
   mg_whois: { ca: 'Qui és?', en: 'Who is this?', ko: '누구일까요?', sv: 'Vem är det?' },
@@ -6206,8 +6211,8 @@ class MiniBoatPick extends MiniBase {
       const rank = 1 + race.bots.filter(b => (b.finT !== undefined ? b.finT - race.rs : race.t - race.rs + (race.finishPos - b.pos) / b.v) < pt).length;
       this.go(new MiniRaceEnd(A, who, w, race.got, race.total, pt, rank));
     });
-    if (w === 's') race.extra = [['harabogi', -3, 0.1, 0.9], ['eric', -2, 0.2, 0.9], ['david', -1, 0.3, 0.9], ['mireia', 1, 0.2, 0.9], ['mami', 2, 0.1, 0.9], ['marc', 3, 0.3, 0.8], ['marta', 4, 0.1, 0.8]].filter(e => A[e[0]]).map(e => ({ a: new Actor(A[e[0]], { s: 0.5 }), dx: e[1], dy: e[2], s: e[3] }));
-    if (w === 'a') race.extra = [['mami', 0.14, 0.9], ['harabogi', 0.27, 0.9], ['georgina', 0.4, 0.95], ['eric', 0.02, 0.9]].filter(e => A[e[0]]).map(e => ({ a: new Actor(A[e[0]], { s: 1 }), o: e[1], s: e[2] }));
+    if (w === 's') race.extra = [['harabogi', -3, 0.1, 0.4], ['eric', -2, 0.2, 0.9], ['david', -1, 0.3, 0.9], ['mireia', 1, 0.2, 0.9], ['mami', 2, 0.1, 0.4], ['marc', 3, 0.3, 0.8], ['marta', 4, 0.1, 0.8]].filter(e => A[e[0]]).map(e => ({ id: e[0], a: new Actor(A[e[0]], { s: 0.5 }), dx: e[1], dy: e[2], s: e[3] }));
+    if (w === 'a') race.extra = [['mami', 0.14, 0.4], ['harabogi', 0.27, 0.4], ['georgina', 0.4, 0.95], ['eric', 0.02, 0.9]].filter(e => A[e[0]]).map(e => ({ id: e[0], a: new Actor(A[e[0]], { s: 1 }), o: e[1], s: e[2] }));
     race.say = () => {}; race.dialog = null; race.rs = undefined; race.cd = 3.9; race.bots = others.map((id, i) => ({ id, pos: 0, lane: i ? 0.24 : -0.24, tl: 1 + i, tlane: 0, stun: 0, mt: 8 + i * 5, bias: { roma: -150, enzo: 250, alexa: 600 }[id], mist: 0, v: 0, a: new Actor(A[id + '_travel'], { anim: w === 's' ? 'boat_ride' : 'ski_ride', s: 0.9 }) }));
     const maxV = w === 's' ? S1.maxV : S2E.maxV, uU = race.update.bind(race), dD = race.draw.bind(race);
     const SS = w === 's' ? S1 : S2E;
@@ -6279,9 +6284,9 @@ class MiniRaceEnd extends MiniBase {
     const key = 'mgBest_' + w; let best = null; try { best = parseFloat(localStorage.getItem(key)); } catch (e) {}
     this.rec = !(best > 0) || secs < best; this.best = this.rec ? secs : best; if (this.rec) try { localStorage.setItem(key, String(secs)); } catch (e) {}
     this.confetti(80); Sfx.twinkle && Sfx.twinkle();
-    this.fam = [['mami', 60], ['harabogi', 165], ['david', 270], ['marta', 375], ['georgina', 900], ['mireia', 1000], ['marc', 1100], ['eric', 1210]].filter(f => A[f[0]]).map(([id, x], i) => { const a = new Actor(A[id], { x, y: 705, s: id === 'tio' ? 0.5 : 0.62 }); a.pose(id === 'tio' ? 'joy' : 'cheer'); a.id = id; a.i = i; return a; });
+    this.fam = [['mami', 60], ['harabogi', 165], ['david', 270], ['marta', 375], ['georgina', 900], ['mireia', 1000], ['marc', 1100], ['eric', 1210]].filter(f => A[f[0]]).map(([id, x], i) => { const a = new Actor(A[id], { x, y: 705, s: id === 'tio' ? 0.5 : (id === 'mami' || id === 'harabogi') ? 0.3 : 0.62 }); a.id = id; fpose(a, id, id === 'tio' ? 'joy' : 'cheer'); a.i = i; return a; });
   }
-  update(dt) { this.upd(dt); this.fam.forEach(a => { a.update && a.update(dt); if (a.id !== 'tio') a.pose(Math.floor(this.t * 2.8 + a.i * 0.7) % 2 ? 'react_happy' : 'cheer'); }); }
+  update(dt) { this.upd(dt); this.fam.forEach(a => { a.update && a.update(dt); if (a.id !== 'tio') fpose(a, a.id, Math.floor(this.t * 2.8 + a.i * 0.7) % 2 ? 'react_happy' : 'cheer'); }); }
   tap(x, y) { if (this.muteTap(x, y)) return; if (this.hit(this.b1, x, y)) return this.go(new MiniBoatPick(this.A, this.who)); if (this.hit(this.b2, x, y)) this.go(new MiniGames(this.A, this.who)); }
   fmt(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return m + ':' + String(r).padStart(2, '0'); }
   draw(ctx) {
@@ -6296,7 +6301,7 @@ class MiniRaceEnd extends MiniBase {
 class MiniTio extends MiniBase {
   constructor(A, who, round) {
     super(A, who); this.round = round; const lv = MINI_LV.tio[who]; this.L = lv[Math.min(round, lv.length - 1)];
-    this.back = this.backBtn(); this.hx = 430; this.tio = new Actor(A.tio, { x: 190, y: 600, s: 0.55, pose: 'happy_talk' }); this.tioT = 0;
+    this.back = this.backBtn(); this.hx = 430; this.tio = new Actor(A.tio, { x: 190, y: 580, s: 0.7, pose: 'happy_talk' }); this.tioT = 0; this.combo = 0; this.best = 0; this.swing = 0; this.flash = 0; this.pile = []; this.fl = []; this.fan = ['mami', 'harabogi', 'georgina'].filter(id => A[id]).map((id, i) => { const a = new Actor(A[id], { x: 1030 + i * 100, y: 712, s: id === 'georgina' ? 0.5 : 0.28 }); a.id = id; fpose(a, id, 'stand'); return a; });
     let tt = 2.2; this.notes = []; for (let k = 0; k < this.L.n; k++) { this.notes.push({ t: tt, hit: 0, miss: 0 }); tt += this.L.gap * ((this.round >= 2 && k % 4 === 3) ? 0.5 : 1); }
     this.clock = 0; this.hits = 0; this.sw = []; this.state = 'play'; this.b = { x: 500, y: 560, w: 280, h: 70 };
   }
@@ -6306,9 +6311,13 @@ class MiniTio extends MiniBase {
     if (this.tioT <= 0 && this.tio.pose) this.tio.pose('happy_talk');
     if (this.state === 'play') {
       this.clock += dt;
-      this.notes.forEach(n => { if (!n.hit && !n.miss && this.nx(n) < this.hx - this.L.win) { n.miss = 1; this.tio.pose('oh_small'); this.tioT = 0.4; } });
+      this.notes.forEach(n => { if (!n.hit && !n.miss && this.nx(n) < this.hx - this.L.win) { n.miss = 1; this.combo = 0; this.tio.pose('oh_small'); this.tioT = 0.4; } });
       if (this.notes.every(n => n.hit || n.miss)) { this.endT = (this.endT || 0) + dt; if (this.endT > 0.8) { this.state = this.hits >= Math.ceil(this.L.n * this.L.need) ? 'win' : 'lose'; if (this.state === 'win') { this.confetti(60); Sfx.twinkle && Sfx.twinkle(); } } }
     }
+    this.swing = Math.max(0, this.swing - dt * 4); this.flash = Math.max(0, this.flash - dt * 3); this.fl.forEach(f => { f.y -= 60 * dt; f.a -= dt * 1.2; }); this.fl = this.fl.filter(f => f.a > 0);
+    this.fan.forEach((a, i) => { a.update && a.update(dt); fpose(a, a.id, this.flash > 0.2 ? (Math.floor(this.t * 6 + i) % 2 ? 'cheer' : 'react_happy') : 'stand'); });
+    this.tio.s = 0.7 * (1 + 0.07 * this.flash); this.tio.x = 190 + Math.sin(this.t * 40) * 6 * this.flash;
+    this.sw.forEach(s => { if (s.y >= 688 && s.vy > 0) { if (this.pile.length < 110) this.pile.push({ x: s.x, y: 690 - Math.random() * 16, c: s.c, r: s.r }); s.y = 999; } });
     this.sw.forEach(s => { s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 900 * dt; s.r += dt * 5; }); this.sw = this.sw.filter(s => s.y < 760);
   }
   tap(x, y) {
@@ -6317,18 +6326,31 @@ class MiniTio extends MiniBase {
     if (this.state === 'win') { if (this.hit(this.b, x, y)) { const lv = MINI_LV.tio[this.who]; this.go(this.round + 1 >= lv.length ? new MiniWin(this.A, this.who, 'tio', 'final') : new MiniTio(this.A, this.who, this.round + 1)); } return; }
     if (this.state === 'lose') { if (this.hit(this.b, x, y)) this.go(new MiniTio(this.A, this.who, this.round)); return; }
     let best = null, bd = 1e9; this.notes.forEach(n => { if (n.hit || n.miss) return; const d = Math.abs(this.nx(n) - this.hx); if (d < this.L.win && d < bd) { bd = d; best = n; } });
-    if (!best) return; best.hit = 1; const i = this.hits++; Sfx.note && Sfx.note(SONG[i % SONG.length], 0.3); Sfx.pop && Sfx.pop();
+    this.swing = 1;
+    if (!best) { this.combo = 0; Sfx.bonk && Sfx.bonk(); return; }
+    best.hit = 1; const i = this.hits++; this.combo++; this.best = Math.max(this.best, this.combo); Sfx.note && Sfx.note(SONG[i % SONG.length], 0.3); Sfx.pop && Sfx.pop(); Sfx.thud && Sfx.thud();
+    const perf = bd < this.L.win * 0.4; this.flash = 1; this.shake = 0.2;
+    this.fl.push({ x: this.hx, y: 270, a: 1, t: T(perf ? 'mg_perfect' : 'mg_good'), c: perf ? '#ffe28a' : '#ffffff' });
     this.tio.pose('joy'); this.tioT = 0.35;
-    for (let k = 0; k < 7; k++) this.sw.push({ x: 250, y: 560, vx: 120 + Math.random() * 260, vy: -380 - Math.random() * 220, c: ['#e5573a', '#ffd36a', '#4aa874', '#7fc8f0', '#f0a3b8'][k % 5], r: Math.random() * 6 });
+    const nc = 7 + Math.min(10, this.combo); for (let k = 0; k < nc; k++) this.sw.push({ x: 280, y: 600, vx: 60 + Math.random() * 520, vy: -420 - Math.random() * 300, c: ['#e5573a', '#ffd36a', '#4aa874', '#7fc8f0', '#f0a3b8'][k % 5], r: Math.random() * 6 });
   }
   draw(ctx) {
-    this.bg(ctx); this.txt(ctx, T('mg_level') + ' ' + (this.round + 1) + ' / ' + MINI_LV.tio[this.who].length, 640, 40, 40, 500);
-    ctx.fillStyle = 'rgba(255,243,218,.14)'; ctx.fillRect(this.hx - 10, 300, 1280 - this.hx, 120);
-    this.notes.forEach(n => { const x = this.nx(n); if (x > 1320 || x < -60 || n.hit) return; ctx.globalAlpha = n.miss ? 0.35 : 1; ctx.fillStyle = '#e5573a'; ctx.strokeStyle = '#fff3da'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(x, 360, 34, 0, 6.3); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#fff3da'; ctx.font = '800 36px ' + TITLE_FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('♪', x, 362); ctx.globalAlpha = 1; });
-    const pulse = 1 + Math.sin(this.t * 6) * 0.05; ctx.strokeStyle = '#ffe28a'; ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(this.hx, 360, 46 * pulse, 0, 6.3); ctx.stroke();
+    this.bg(ctx);
+    ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(0, 690, 1280, 30);
+    this.txt(ctx, T('mg_level') + ' ' + (this.round + 1) + ' / ' + MINI_LV.tio[this.who].length, 640, 40, 40, 500);
+    const tw = 300; ctx.fillStyle = 'rgba(255,243,218,.16)'; ctx.fillRect(this.hx - 60, tw, 1280 - this.hx + 60, 120); ctx.fillStyle = 'rgba(255,226,138,.35)'; ctx.fillRect(this.hx - 60, tw, 1280 - this.hx + 60, 5); ctx.fillRect(this.hx - 60, tw + 115, 1280 - this.hx + 60, 5);
+    this.notes.forEach(n => { const x = this.nx(n); if (x > 1320 || x < -60 || n.hit) return; ctx.save(); ctx.globalAlpha = n.miss ? 0.35 : 1; ctx.translate(x, 360); ctx.rotate(x * 0.02); ctx.fillStyle = '#e5573a'; ctx.strokeStyle = '#fff3da'; ctx.lineWidth = 5; ctx.beginPath(); ctx.ellipse(0, 0, 26, 19, 0, 0, 6.3); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-26, 0); ctx.lineTo(-42, -14); ctx.lineTo(-42, 14); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(26, 0); ctx.lineTo(42, -14); ctx.lineTo(42, 14); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); });
+    const pulse = 1 + Math.sin(this.t * 6) * 0.05 + this.flash * 0.25; ctx.strokeStyle = this.flash > 0.3 ? '#ffffff' : '#ffe28a'; ctx.lineWidth = 8 + this.flash * 6; ctx.beginPath(); ctx.arc(this.hx, 360, 46 * pulse, 0, 6.3); ctx.stroke();
+    this.pile.forEach(c => { ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.r); ctx.fillStyle = c.c; ctx.fillRect(-9, -6, 18, 12); ctx.restore(); });
+    this.fan.forEach(a => a.draw(ctx));
     this.tio.draw(ctx);
+    ctx.save(); ctx.translate(300, 590); ctx.rotate(-1.0 + this.swing * 1.5); ctx.strokeStyle = '#7a4a24'; ctx.lineCap = 'round'; ctx.lineWidth = 16; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -190); ctx.stroke(); ctx.strokeStyle = '#a8703a'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(-3, -4); ctx.lineTo(-3, -186); ctx.stroke(); ctx.restore();
     this.sw.forEach(s => { ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.r); ctx.fillStyle = s.c; ctx.fillRect(-9, -6, 18, 12); ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillRect(-9, -6, 5, 12); ctx.fillRect(4, -6, 5, 12); ctx.restore(); });
-    this.txt(ctx, this.hits + ' / ' + this.L.n, 1080, 100, 44, 300, '#ffe28a');
+    this.fl.forEach(f => { ctx.globalAlpha = Math.max(0, f.a); this.txt(ctx, f.t, f.x, f.y, 34, 300, f.c); ctx.globalAlpha = 1; });
+    const fw = 300, fx = 940; ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(fx, 90, fw, 22); ctx.fillStyle = '#ffd36a'; ctx.fillRect(fx, 90, fw * Math.min(1, this.hits / this.L.n), 22); ctx.strokeStyle = '#fff3da'; ctx.lineWidth = 3; ctx.strokeRect(fx, 90, fw, 22);
+    ctx.strokeStyle = '#e5573a'; const nd = fx + fw * this.L.need; ctx.beginPath(); ctx.moveTo(nd, 84); ctx.lineTo(nd, 118); ctx.stroke();
+    this.txt(ctx, this.hits + ' / ' + this.L.n, 1090, 145, 36, 300, '#ffe28a');
+    if (this.combo >= 3) this.txt(ctx, T('mg_combo') + ' x' + this.combo, 640, 200, 40 + Math.min(14, this.combo), 500, '#ffe28a');
     if (this.clock < 2.2) this.txt(ctx, T('mg_tap'), 760, 520, 30, 800);
     if (this.state === 'win') { this.txt(ctx, T('mg_great'), 640, 220, 64, 800, '#ffe28a'); this.btn(ctx, this.b, T('mg_next') + ' ›', ['#4aa874', '#1f6444'], 28); }
     if (this.state === 'lose') { this.txt(ctx, T('mg_retry'), 640, 220, 60, 900, '#ffe28a'); this.btn(ctx, this.b, T('mg_again'), ['#ffd36a', '#e9a21e'], 28); }
@@ -6410,6 +6432,164 @@ class MiniOrder extends MiniBase {
       this.txt(ctx, MINI_FACES[s.id].name, s.x, s.y + 92, 28, 220);
     });
     this.tray.forEach(t => { const f = MINI_FACES[t.id], r = t === this.sel ? 58 : 50; TreeCard.prototype.portrait.call(this, ctx, f.id, t.x, t.y - (t === this.sel ? 8 : 0), r, f.pose, false); if (t === this.sel) { ctx.strokeStyle = '#ffd36a'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(t.x, t.y - 8, r + 6, 0, 6.3); ctx.stroke(); } });
+    this.btn(ctx, this.back, '‹ ' + T('mn_menu'), ['#ffd36a', '#e9a21e'], 24); this.drawFx(ctx);
+  }
+}
+
+</script>
+<script>
+/* MINI GAMES 3: "Alimenta el Tió" (you are the Tió, catch the good food, avoid the bad, then poop presents) and the gift Simon. */
+Object.assign(STR, {
+  mg_tio: { ca: 'Alimenta el Tió', en: 'Feed the Tió', ko: '티오에게 밥 주기', sv: 'Mata Tión' },
+  mg_simon: { ca: 'Simon dels regals', en: 'Gift Simon', ko: '선물 따라하기', sv: 'Presentminne' },
+  mg_yum: { ca: 'Ñam!', en: 'Yum!', ko: '냠!', sv: 'Mums!' },
+  mg_ouch: { ca: 'Ai!', en: 'Ouch!', ko: '아야!', sv: 'Aj!' },
+  mg_poop: { ca: 'Caga, Tió!', en: 'Poop, Tió!', ko: '싸라, 티오!', sv: 'Bajsa, Tión!' },
+  mg_watch: { ca: 'Mira bé!', en: 'Watch!', ko: '잘 보세요!', sv: 'Titta!' },
+  mg_yours: { ca: 'Ara tu!', en: 'Your turn!', ko: '이제 네 차례!', sv: 'Din tur!' },
+  mg_feedhint: { ca: 'Mou el Tió i agafa el menjar bo. Evita el dolent!', en: 'Move the Tió and catch the good food. Avoid the bad!', ko: '티오를 움직여 맛있는 음식을 받으세요. 나쁜 음식은 피하세요!', sv: 'Flytta Tión och fånga god mat. Undvik den äckliga!' }
+});
+Object.assign(MINI_LV, {
+  tio: {
+    roma: [0, 1, 2, 3].map(i => ({ need: 6 + i, v: 150 + i * 10, gap: 1.5 - i * 0.1, bad: 0.1 + i * 0.04, hw: 120, lives: 5 })),
+    enzo: [0, 1, 2, 3, 4, 5].map(i => ({ need: 8 + i * 2, v: 210 + i * 16, gap: 1.1 - i * 0.07, bad: 0.25 + i * 0.03, hw: 95, lives: 3 })),
+    alexa: [0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ need: 10 + i * 3, v: 240 + i * 17, gap: 1.0 - i * 0.065, bad: 0.3 + i * 0.022, hw: 85, lives: 3 }))
+  },
+  simon: {
+    roma: [3, 4, 5, 6].map((len, i) => ({ len, start: 2, lit: 0.8 - i * 0.04, lives: 5 })),
+    enzo: [4, 5, 6, 7, 8, 9].map((len, i) => ({ len, start: 2, lit: 0.55 - i * 0.03, lives: 3 })),
+    alexa: [5, 6, 7, 8, 9, 10, 12, 14].map((len, i) => ({ len, start: 3, lit: 0.5 - i * 0.025, lives: 3 }))
+  }
+});
+MINI_MAKE.tio = (A, w, r) => new MiniFeed(A, w, r);
+MINI_MAKE.simon = (A, w, r) => new MiniSimon(A, w, r);
+
+function miniHeart(ctx, x, y, s, fill) { ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.fillStyle = fill; ctx.strokeStyle = '#fff3da'; ctx.lineWidth = 3 / s; ctx.beginPath(); ctx.moveTo(0, 10); ctx.bezierCurveTo(-22, -4, -12, -22, 0, -8); ctx.bezierCurveTo(12, -22, 22, -4, 0, 10); ctx.fill(); ctx.stroke(); ctx.restore(); }
+function miniGift(ctx, x, y, s, c, rot) { ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0); ctx.scale(s, s); ctx.fillStyle = c; ctx.strokeStyle = '#fff3da'; ctx.lineWidth = 4; ctx.fillRect(-24, -20, 48, 40); ctx.strokeRect(-24, -20, 48, 40); ctx.fillStyle = '#fff3da'; ctx.fillRect(-5, -20, 10, 40); ctx.fillRect(-24, -4, 48, 8); ctx.beginPath(); ctx.ellipse(-9, -25, 10, 6, -0.5, 0, 6.3); ctx.ellipse(9, -25, 10, 6, 0.5, 0, 6.3); ctx.fill(); ctx.restore(); }
+const FOOD_GOOD = [['kt', 'poma', 66], ['kt', 'poma_cuita', 70], ['kt', 'poma_farcida', 68], ['kt', 'galetes', 64], ['kt', 'galetes2', 64], ['kt', 'melindros', 64], ['kt', 'melindros2', 64], ['kt', 'carquinyolis', 62], ['kt', 'plat_final', 70], ['kt', 'sucre', 62], ['kt', 'ou', 60], ['ingAlm', null, 62], ['ingChoc', null, 62]];
+const FOOD_BAD = [['kt', 'ganivet', 78], ['kt', 'paella', 66], ['kt', 'morter', 66], ['kt', 'carn', 56], ['kt', 'llard', 66], ['kt', 'cassola', 56]];
+function miniFood(ctx, A, d, bad) {
+  const H = d[2]; let im, sx, sy, sw, sh;
+  if (d[1]) { const at = A[d[0]], f = at.f[d[1]]; im = at.img; sx = f.x; sy = f.y; sw = f.w; sh = f.h; } else { im = A[d[0]]; sx = 0; sy = 0; sw = im.width; sh = im.height; }
+  const sc = H / sh; ctx.drawImage(im, sx, sy, sw, sh, -sw * sc / 2, -H / 2, sw * sc, H);
+  if (bad) { ctx.fillStyle = '#d83a2e'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(sw * sc / 2 - 6, -H / 2 + 6, 14, 0, 6.3); ctx.fill(); ctx.stroke(); ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(sw * sc / 2 - 12, -H / 2); ctx.lineTo(sw * sc / 2 , -H / 2 + 12); ctx.moveTo(sw * sc / 2, -H / 2); ctx.lineTo(sw * sc / 2 - 12, -H / 2 + 12); ctx.stroke(); }
+}
+
+class MiniFeed extends MiniBase {
+  constructor(A, who, round) {
+    super(A, who); this.round = round; const lv = MINI_LV.tio[who]; this.L = lv[Math.min(round, lv.length - 1)]; this.last = round + 1 >= lv.length;
+    this.back = this.backBtn(); this.b = { x: 500, y: 330, w: 280, h: 70 };
+    this.tio = new Actor(A.tio, { x: 640, y: 650, s: 0.55, pose: 'happy_talk' }); this.tx = 640; this.tioT = 0;
+    this.items = []; this.fl = []; this.gifts = []; this.sp = 1.4; this.got = 0; this.lives = this.L.lives; this.state = 'play'; this.pt = 0; this.hurt = 0; this.chew = 0; this.fam = ['mami', 'harabogi', 'georgina', 'mireia'].filter(id => A[id]).map((id, i) => { const a = new Actor(A[id], { x: 90 + i * 100, y: 712, s: (id === 'mami' || id === 'harabogi') ? 0.28 : 0.5 }); a.id = id; return a; });
+  }
+  update(dt) {
+    this.upd(dt); this.tio.update && this.tio.update(dt); this.tioT = Math.max(0, this.tioT - dt); this.hurt = Math.max(0, this.hurt - dt); this.chew = Math.max(0, this.chew - dt * 3);
+    if (this.tioT <= 0 && this.state === 'play') this.tio.pose('happy_talk');
+    this.fam.forEach((a, i) => { a.update && a.update(dt); fpose(a, a.id, (this.state === 'poop' || this.state === 'win' || this.chew > 0.3) && Math.floor(this.t * 5 + i) % 2 ? 'cheer' : 'stand'); });
+    this.fl.forEach(f => { f.y -= 55 * dt; f.a -= dt * 1.1; }); this.fl = this.fl.filter(f => f.a > 0);
+    this.gifts.forEach(g => { g.x += g.vx * dt; g.y += g.vy * dt; g.vy += 1100 * dt; g.r += g.vr * dt; if (g.y > 690) { g.y = 690; g.vy *= -0.35; g.vx *= 0.8; g.vr *= 0.5; if (Math.abs(g.vy) < 40) g.vy = 0; } });
+    let pt = null; for (const [, q] of Game.ptr) { pt = q; break; } if (!pt && Game.hover && !Game.hover.touch) pt = Game.hover;
+    if (this.state === 'play') {
+      if (pt && pt.y > 120) this.tx += (Math.max(80, Math.min(1200, pt.x)) - this.tx) * Math.min(1, dt * 12);
+      this.sp -= dt; if (this.sp <= 0) { this.sp = this.L.gap * (0.8 + Math.random() * 0.4); const bad = Math.random() < this.L.bad, k = (bad ? FOOD_BAD : FOOD_GOOD)[Math.floor(Math.random() * (bad ? FOOD_BAD : FOOD_GOOD).length)]; this.items.push({ x: 90 + Math.random() * 1100, y: -40, vy: this.L.v * (0.9 + Math.random() * 0.25), k, bad, r: Math.random() * 6, vr: (Math.random() - 0.5) * 3 }); }
+      const hw = this.L.hw;
+      this.items.forEach(it => { it.y += it.vy * dt; it.r += it.vr * dt; if (!it.done && it.y > 520 && it.y < 640 && Math.abs(it.x - this.tx) < hw) {
+        it.done = 1;
+        if (it.bad) { this.lives--; this.hurt = 0.6; this.tio.pose('oh_small'); this.tioT = 0.7; this.fl.push({ x: this.tx, y: 480, a: 1, t: T('mg_ouch'), c: '#ff8a7a' }); Sfx.bonk && Sfx.bonk(); }
+        else { this.got++; this.chew = 1; this.tio.pose('joy'); this.tioT = 0.3; this.fl.push({ x: this.tx, y: 480, a: 1, t: T('mg_yum'), c: '#ffe28a' }); Sfx.note && Sfx.note(SONG[this.got % SONG.length], 0.25); Sfx.pop && Sfx.pop(); }
+      } });
+      this.items = this.items.filter(it => !it.done && it.y < 760);
+      if (this.lives <= 0) { this.state = 'lose'; this.tio.pose('oh_small'); }
+      else if (this.got >= this.L.need) { this.state = 'poop'; this.pt = 0; this.tio.pose('joy'); this.items = []; }
+    } else if (this.state === 'poop') {
+      this.pt += dt; const total = this.last ? 4.5 : 2.6;
+      if (this.pt > 0.9 && this.pt < total - 0.4) { const n = this.last ? 4 : 2; for (let k = 0; k < n; k++) this.gifts.push({ x: this.tx - 70, y: 600, vx: -200 - Math.random() * 520, vy: -520 - Math.random() * 480, r: Math.random() * 6, vr: (Math.random() - 0.5) * 8, c: ['#e5573a', '#4aa874', '#3c8fc4', '#ffd36a', '#c0587a'][Math.floor(Math.random() * 5)], s: 0.7 + Math.random() * 0.6 }); if (this.pt % 0.3 < dt) { Sfx.pop && Sfx.pop(); Sfx.note && Sfx.note(SONG[Math.floor(this.pt * 6) % SONG.length], 0.2); } }
+      if (this.pt > total) { this.state = 'win'; this.confetti(this.last ? 140 : 60); Sfx.twinkle && Sfx.twinkle(); }
+    }
+  }
+  tap(x, y) {
+    if (this.muteTap(x, y)) return;
+    if (this.hit(this.back, x, y)) return this.go(new MiniGames(this.A, this.who));
+    if (this.state === 'win' && this.hit(this.b, x, y)) return this.go(miniNext(this.A, this.who, 'tio', this.round));
+    if (this.state === 'lose' && this.hit(this.b, x, y)) return this.go(new MiniFeed(this.A, this.who, this.round));
+    if (Game.touch || (Game.hover && Game.hover.touch)) this.tx = Math.max(80, Math.min(1200, x));
+  }
+  draw(ctx) {
+    this.bg(ctx); ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(0, 690, 1280, 30);
+    this.txt(ctx, T('mg_level') + ' ' + (this.round + 1) + ' / ' + MINI_LV.tio[this.who].length, 640, 40, 40, 500);
+    const fw = 300, fx = 940; ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(fx, 90, fw, 22); ctx.fillStyle = '#ffd36a'; ctx.fillRect(fx, 90, fw * Math.min(1, this.got / this.L.need), 22); ctx.strokeStyle = '#fff3da'; ctx.lineWidth = 3; ctx.strokeRect(fx, 90, fw, 22);
+    for (let i = 0; i < this.L.lives; i++) miniHeart(ctx, 960 + i * 38, 150, 0.9, i < this.lives ? '#e5573a' : 'rgba(255,255,255,.18)');
+    this.fam.forEach(a => a.draw(ctx));
+    this.gifts.forEach(g => miniGift(ctx, g.x, g.y, g.s, g.c, g.r));
+    this.items.forEach(it => { ctx.save(); ctx.translate(it.x, it.y); ctx.rotate(it.bad ? Math.sin(this.t * 8 + it.r) * 0.35 : it.r); ctx.scale(1.3, 1.3); miniFood(ctx, this.A, it.k, it.bad); ctx.restore(); });
+    const grow = 1 + 0.18 * Math.min(1, this.got / this.L.need) + this.chew * 0.06; this.tio.x = this.tx + (this.hurt > 0 ? Math.sin(this.t * 50) * 9 : 0) + (this.state === 'poop' ? Math.sin(this.t * 45) * 7 : 0); this.tio.s = 0.55 * grow; this.tio.draw(ctx);
+    if (this.state === 'play' && this.hurt <= 0) { ctx.strokeStyle = 'rgba(255,226,138,.35)'; ctx.lineWidth = 4; ctx.setLineDash([10, 10]); ctx.beginPath(); ctx.moveTo(this.tx - this.L.hw, 640); ctx.lineTo(this.tx + this.L.hw, 640); ctx.stroke(); ctx.setLineDash([]); }
+    this.fl.forEach(f => { ctx.globalAlpha = Math.max(0, f.a); this.txt(ctx, f.t, f.x, f.y, 36, 300, f.c); ctx.globalAlpha = 1; });
+    if (this.t < 4 && this.state === 'play') this.txt(ctx, T('mg_feedhint'), 640, 250, 30, 1000);
+    if (this.state === 'poop') this.txt(ctx, T('mg_poop'), 640, 220, 70 + Math.sin(this.t * 10) * 6, 900, '#ffe28a');
+    if (this.state === 'win') { this.txt(ctx, T('mg_great'), 640, 220, 64, 800, '#ffe28a'); this.btn(ctx, this.b, (this.last ? T('mg_next') : T('mg_next')) + ' ›', ['#4aa874', '#1f6444'], 28); }
+    if (this.state === 'lose') { this.txt(ctx, T('mg_retry'), 640, 220, 60, 900, '#ffe28a'); this.btn(ctx, this.b, T('mg_again'), ['#ffd36a', '#e9a21e'], 28); }
+    this.btn(ctx, this.back, '‹ ' + T('mn_menu'), ['#ffd36a', '#e9a21e'], 24); this.drawFx(ctx);
+  }
+}
+
+const SIMON_PADS = [{ c: ['#e5573a', '#9a2418'], f: 262, sh: 'star' }, { c: ['#4aa874', '#1f6444'], f: 330, sh: 'circle' }, { c: ['#3c8fc4', '#1d5a86'], f: 392, sh: 'tri' }, { c: ['#ffd36a', '#c98a14'], f: 523, sh: 'heart' }];
+class MiniSimon extends MiniBase {
+  constructor(A, who, round) {
+    super(A, who); this.round = round; const lv = MINI_LV.simon[who]; this.L = lv[Math.min(round, lv.length - 1)]; this.last = round + 1 >= lv.length;
+    this.back = this.backBtn(); this.b = { x: 500, y: 620, w: 280, h: 70 };
+    this.seq = []; for (let i = 0; i < this.L.len; i++) this.seq.push(Math.floor(Math.random() * 4)); this.k = this.L.start; this.lives = this.L.lives;
+    this.pads = SIMON_PADS.map((p, i) => ({ x: 150 + i * 255, y: 300, w: 220, h: 220, i })); this.lit = -1; this.litT = 0;
+    this.tio = new Actor(A.tio, { x: 140, y: 640, s: 0.4, pose: 'happy_talk' }); this.tioT = 0;
+    this.state = 'wait'; this.ti = 1.0; this.si = 0; this.inp = 0; this.fl = [];
+  }
+  lightUp(i, dur) { this.lit = i; this.litT = dur; Sfx.note && Sfx.note(SIMON_PADS[i].f, Math.max(0.2, dur)); }
+  update(dt) {
+    this.upd(dt); this.tio.update && this.tio.update(dt); this.tioT = Math.max(0, this.tioT - dt); if (this.tioT <= 0) this.tio.pose('happy_talk');
+    this.litT -= dt; if (this.litT <= 0) this.lit = -1; this.fl.forEach(f => { f.y -= 50 * dt; f.a -= dt; }); this.fl = this.fl.filter(f => f.a > 0);
+    const lit = this.L.lit;
+    if (this.state === 'wait') { this.ti -= dt; if (this.ti <= 0) { this.state = 'show'; this.si = 0; this.ti = 0.2; } }
+    else if (this.state === 'show') { this.ti -= dt; if (this.ti <= 0) { if (this.si < this.k) { this.lightUp(this.seq[this.si], lit); this.si++; this.ti = lit + 0.28; } else { this.state = 'input'; this.inp = 0; } } }
+    else if (this.state === 'ok') { this.ti -= dt; if (this.ti <= 0) { this.k++; this.state = 'wait'; this.ti = 0.6; } }
+    else if (this.state === 'bad') { this.ti -= dt; if (this.ti <= 0) { this.state = 'wait'; this.ti = 0.4; } }
+  }
+  tap(x, y) {
+    if (this.muteTap(x, y)) return;
+    if (this.hit(this.back, x, y)) return this.go(new MiniGames(this.A, this.who));
+    if (this.state === 'win' && this.hit(this.b, x, y)) return this.go(miniNext(this.A, this.who, 'simon', this.round));
+    if (this.state === 'lose' && this.hit(this.b, x, y)) return this.go(new MiniSimon(this.A, this.who, this.round));
+    if (this.state !== 'input') return;
+    const p = this.pads.find(p => this.hit(p, x, y)); if (!p) return;
+    this.lightUp(p.i, 0.3);
+    if (p.i === this.seq[this.inp]) {
+      this.inp++; this.tio.pose('joy'); this.tioT = 0.25;
+      if (this.inp >= this.k) {
+        if (this.k >= this.L.len) { this.state = 'win'; this.confetti(this.last ? 140 : 70); Sfx.twinkle && Sfx.twinkle(); }
+        else { this.state = 'ok'; this.ti = 0.7; this.fl.push({ x: 640, y: 250, a: 1, t: T('mg_good'), c: '#ffe28a' }); }
+      }
+    } else {
+      this.lives--; this.tio.pose('oh_small'); this.tioT = 0.8; Sfx.bonk && Sfx.bonk(); this.fl.push({ x: 640, y: 250, a: 1, t: T('mg_ouch'), c: '#ff8a7a' });
+      if (this.lives <= 0) this.state = 'lose'; else { this.state = 'bad'; this.ti = 1.0; }
+    }
+  }
+  shape(ctx, sh, x, y, r) {
+    ctx.fillStyle = '#fff3da'; ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 3; ctx.beginPath();
+    if (sh === 'circle') ctx.arc(x, y, r, 0, 6.3);
+    else if (sh === 'tri') { ctx.moveTo(x, y - r); ctx.lineTo(x + r, y + r * 0.8); ctx.lineTo(x - r, y + r * 0.8); ctx.closePath(); }
+    else if (sh === 'star') { for (let i = 0; i < 10; i++) { const a = -1.57 + i * 0.628, rr = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); }
+    else { ctx.save(); ctx.translate(x, y); ctx.scale(r / 14, r / 14); ctx.moveTo(0, 10); ctx.bezierCurveTo(-22, -4, -12, -22, 0, -8); ctx.bezierCurveTo(12, -22, 22, -4, 0, 10); ctx.restore(); }
+    ctx.fill(); ctx.stroke();
+  }
+  draw(ctx) {
+    this.bg(ctx); this.txt(ctx, T('mg_level') + ' ' + (this.round + 1) + ' / ' + MINI_LV.simon[this.who].length, 640, 40, 40, 500);
+    const msg = this.state === 'show' || this.state === 'wait' ? T('mg_watch') : this.state === 'input' ? T('mg_yours') : ''; if (msg) this.txt(ctx, msg, 640, 170, 54, 700, this.state === 'input' ? '#ffe28a' : '#fff3da');
+    this.pads.forEach(p => { const on = this.lit === p.i, c = SIMON_PADS[p.i].c, s = on ? 1.08 : 1, cx = p.x + p.w / 2, cy = p.y + p.h / 2; ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s); ctx.translate(-cx, -cy); if (on) { ctx.shadowColor = '#fff'; ctx.shadowBlur = 40; } this.P.panel.call(this, ctx, p.x, p.y, p.w, p.h, 24, on ? '#ffffff' : c[0], on ? '#ffe28a' : c[1], '#fff'); ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(255,243,218,.55)'; ctx.fillRect(cx - 9, p.y + 6, 18, p.h - 12); ctx.beginPath(); ctx.ellipse(cx - 16, p.y - 2, 18, 11, -0.5, 0, 6.3); ctx.ellipse(cx + 16, p.y - 2, 18, 11, 0.5, 0, 6.3); ctx.fillStyle = '#fff3da'; ctx.fill(); this.shape(ctx, SIMON_PADS[p.i].sh, cx, cy, 54); ctx.restore(); });
+    for (let i = 0; i < this.L.len; i++) { ctx.fillStyle = i < this.k ? '#ffe28a' : 'rgba(255,255,255,.25)'; ctx.beginPath(); ctx.arc(640 - (this.L.len - 1) * 14 + i * 28, 600, 8, 0, 6.3); ctx.fill(); }
+    for (let i = 0; i < this.L.lives; i++) miniHeart(ctx, 1000 + i * 38, 120, 0.9, i < this.lives ? '#e5573a' : 'rgba(255,255,255,.18)');
+    this.tio.draw(ctx);
+    this.fl.forEach(f => { ctx.globalAlpha = Math.max(0, f.a); this.txt(ctx, f.t, f.x, f.y, 40, 300, f.c); ctx.globalAlpha = 1; });
+    if (this.state === 'win') { this.txt(ctx, T('mg_great'), 640, 220, 64, 800, '#ffe28a'); this.btn(ctx, { x: 500, y: 620, w: 280, h: 70 }, T('mg_next') + ' ›', ['#4aa874', '#1f6444'], 28); }
+    if (this.state === 'lose') { this.txt(ctx, T('mg_retry'), 640, 220, 60, 900, '#ffe28a'); this.btn(ctx, { x: 500, y: 620, w: 280, h: 70 }, T('mg_again'), ['#ffd36a', '#e9a21e'], 28); }
     this.btn(ctx, this.back, '‹ ' + T('mn_menu'), ['#ffd36a', '#e9a21e'], 24); this.drawFx(ctx);
   }
 }
