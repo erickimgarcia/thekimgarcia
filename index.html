@@ -6015,7 +6015,7 @@ class MiniChar extends MiniBase {
 class MiniGames extends MiniBase {
   constructor(A, who) {
     super(A, who); this.back = this.backBtn();
-    this.items = [['puzzle', 1, '#ffd36a', '#e9a21e'], ['memory', 1, '#8fd18a', '#3f9a4e'], ['bots', 1, '#7fc8f0', '#3c8fc4'], ['tio', 1, '#f0a3b8', '#c0587a'], ['map', 1, '#ffd36a', '#e9a21e'], ['quiz', 1, '#8fd18a', '#3f9a4e'], ['order', 1, '#7fc8f0', '#3c8fc4']].map((g, i) => ({ id: g[0], on: g[1], c: [g[2], g[3]], x: 120 + (i % 3) * 350, y: 200 + Math.floor(i / 3) * 150, w: 320, h: 120 }));
+    this.items = [['puzzle', 1, '#ffd36a', '#e9a21e'], ['memory', 1, '#8fd18a', '#3f9a4e'], ['bots', 1, '#7fc8f0', '#3c8fc4'], ['tio', 1, '#f0a3b8', '#c0587a']].map((g, i) => ({ id: g[0], on: g[1], c: [g[2], g[3]], x: 190 + (i % 2) * 500, y: 210 + Math.floor(i / 2) * 190, w: 400, h: 150 }));
   }
   update(dt) { this.upd(dt); }
   tap(x, y) {
@@ -6137,6 +6137,9 @@ Object.assign(STR, {
   mg_again: { ca: 'Tornar a jugar', en: 'Play again', ko: '다시 하기', sv: 'Spela igen' },
   mg_stockholm: { ca: 'Estocolm', en: 'Stockholm', ko: '스톡홀름', sv: 'Stockholm' },
   mg_andorra: { ca: 'Andorra', en: 'Andorra', ko: '안도라', sv: 'Andorra' },
+  mg_rank1: { ca: 'Has quedat 1r! Has guanyat!', en: 'You finished 1st! You won!', ko: '1등이에요! 이겼어요!', sv: 'Du kom på 1:a plats! Du vann!' },
+  mg_rank2: { ca: 'Has quedat 2n. Gairebé!', en: 'You finished 2nd. So close!', ko: '2등이에요. 아깝다!', sv: 'Du kom tvåa. Nästan!' },
+  mg_rank3: { ca: 'Has quedat 3r. Torna-ho a provar!', en: 'You finished 3rd. Try again!', ko: '3등이에요. 다시 해봐요!', sv: 'Du kom trea. Försök igen!' },
   mg_pickrace: { ca: 'Tria la cursa', en: 'Pick a race', ko: '경주를 고르세요', sv: 'Välj race' },
   mg_time: { ca: 'Temps', en: 'Time', ko: '시간', sv: 'Tid' },
   mg_bubbles: { ca: 'Bombolles', en: 'Bubbles', ko: '방울', sv: 'Bubblor' },
@@ -6185,8 +6188,29 @@ class MiniBoatPick extends MiniBase {
     if (this.busy) return; this.busy = 1; const A = this.A, who = this.who;
     try { await (w === 's' ? s1Load(A, who) : s2Load(A, who)); } catch (e) { this.busy = 0; return; }
     const Cls = w === 's' ? StockholmRace : AndorraRace, t0 = performance.now();
-    const race = new Cls(A, who, () => this.go(new MiniRaceEnd(A, who, w, race.got, race.total, (performance.now() - t0) / 1000)));
-    race.say = () => {}; race.dialog = null; this.go(race);
+    const race = new Cls(A, who, () => {
+      const pt = race.finT !== undefined ? race.finT - race.rs : (race.t - (race.rs || 0));
+      const rank = 1 + race.bots.filter(b => (b.finT !== undefined ? b.finT - race.rs : race.t - race.rs + (race.finishPos - b.pos) / b.v) < pt).length;
+      this.go(new MiniRaceEnd(A, who, w, race.got, race.total, pt, rank));
+    });
+    race.say = () => {}; race.dialog = null; race.rs = undefined; race.bots = ['alexa', 'enzo', 'roma'].filter(k => k !== who).map((id, i) => ({ id, pos: 0, k: { roma: 0.72, enzo: 0.8, alexa: 0.88 }[id], v: 0 }));
+    const maxV = w === 's' ? S1.maxV : S2E.maxV, uU = race.update.bind(race), dD = race.draw.bind(race);
+    race.update = dt => {
+      uU(dt);
+      if (race.state === 'race') {
+        if (race.rs === undefined) race.rs = race.t;
+        race.bots.forEach((b, i) => { b.v = maxV * b.k * (1 + 0.1 * Math.sin(race.t * 0.6 + i * 2)); if (b.finT === undefined) { b.pos += b.v * dt; if (b.pos >= race.finishPos) b.finT = race.t; } });
+      }
+      if (race.finT === undefined && race.pos >= race.finishPos && race.rs !== undefined) race.finT = race.t;
+    };
+    race.draw = ctx => {
+      dD(ctx);
+      if (race.state === 'count' && race.rs === undefined) return;
+      const bx = 330, bw = 560, y = 104; ctx.fillStyle = 'rgba(255,243,218,.75)'; ctx.fillRect(bx, y - 3, bw, 6);
+      const all = race.bots.map(b => ({ id: b.id, f: Math.min(1, b.pos / race.finishPos) })).concat([{ id: who, f: Math.min(1, race.pos / race.finishPos), me: 1 }]);
+      all.forEach(r => { const x = bx + r.f * bw; ctx.strokeStyle = r.me ? '#ffd36a' : '#fff3da'; ctx.lineWidth = r.me ? 6 : 4; ctx.beginPath(); ctx.arc(x, y, r.me ? 25 : 21, 0, 6.3); ctx.stroke(); TreeCard.prototype.portrait.call(race, ctx, r.id, x, y, r.me ? 22 : 18, 'idle_01', false); });
+    };
+    this.go(race);
   }
   draw(ctx) {
     this.bg(ctx); this.txt(ctx, T('mg_pickrace'), 640, 110, 58, 900);
@@ -6194,8 +6218,8 @@ class MiniBoatPick extends MiniBase {
   }
 }
 class MiniRaceEnd extends MiniBase {
-  constructor(A, who, w, got, total, secs) {
-    super(A, who); this.w = w; this.got = got; this.total = total; this.secs = secs; this.b1 = { x: 330, y: 560, w: 300, h: 76 }; this.b2 = { x: 650, y: 560, w: 300, h: 76 };
+  constructor(A, who, w, got, total, secs, rank) {
+    super(A, who); this.rank = rank; this.w = w; this.got = got; this.total = total; this.secs = secs; this.b1 = { x: 330, y: 560, w: 300, h: 76 }; this.b2 = { x: 650, y: 560, w: 300, h: 76 };
     const key = 'mgBest_' + w; let best = null; try { best = parseFloat(localStorage.getItem(key)); } catch (e) {}
     this.rec = !(best > 0) || secs < best; this.best = this.rec ? secs : best; if (this.rec) try { localStorage.setItem(key, String(secs)); } catch (e) {}
     this.confetti(80); Sfx.twinkle && Sfx.twinkle();
@@ -6204,7 +6228,7 @@ class MiniRaceEnd extends MiniBase {
   tap(x, y) { if (this.muteTap(x, y)) return; if (this.hit(this.b1, x, y)) return this.go(new MiniBoatPick(this.A, this.who)); if (this.hit(this.b2, x, y)) this.go(new MiniGames(this.A, this.who)); }
   fmt(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return m + ':' + String(r).padStart(2, '0'); }
   draw(ctx) {
-    this.bg(ctx); this.txt(ctx, T('mg_great'), 640, 120, 72, 900, '#ffe28a');
+    this.bg(ctx); this.txt(ctx, T('mg_rank' + this.rank), 640, 120, 66, 1000, '#ffe28a');
     this.txt(ctx, T('mg_time') + ': ' + this.fmt(this.secs), 640, 250, 54, 900); this.txt(ctx, T('mg_bubbles') + ': ' + this.got + ' / ' + this.total, 640, 330, 54, 900);
     this.txt(ctx, T('mg_best') + ': ' + this.fmt(this.best) + (this.rec ? ' ★' : ''), 640, 420, 44, 900, this.rec ? '#ffe28a' : '#fff3da');
     this.btn(ctx, this.b1, T('mg_again'), ['#4aa874', '#1f6444'], 26); this.btn(ctx, this.b2, T('mn_menu'), ['#ffd36a', '#e9a21e'], 26); this.drawFx(ctx);
