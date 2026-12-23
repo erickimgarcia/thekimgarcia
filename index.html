@@ -6443,6 +6443,10 @@ class MiniOrder extends MiniBase {
 Object.assign(STR, {
   mg_tio: { ca: 'Alimenta el Tió', en: 'Feed the Tió', ko: '티오에게 밥 주기', sv: 'Mata Tión' },
   mg_simon: { ca: 'Simon', en: 'Simon', ko: 'Simon', sv: 'Simon' },
+  mg_miss: { ca: 'Ups!', en: 'Oops!', ko: '앗!', sv: 'Oj!' },
+  mg_endhint: { ca: 'Ronda infinita! Si el Tió no menja alguna cosa bona, també és un error. Quants aliments pots agafar?', en: 'Endless round! If the Tió misses good food, that is a mistake too. How much can you catch?', ko: '무한 라운드! 맛있는 음식을 놓쳐도 실수예요. 몇 개나 받을 수 있을까요?', sv: 'Oändlig runda! Missar Tión god mat räknas det som ett misstag. Hur mycket kan du fånga?' },
+  mg_ate: { ca: 'Aliments agafats', en: 'Food caught', ko: '받은 음식', sv: 'Fångad mat' },
+  mg_rec: { ca: 'Rècord', en: 'Record', ko: '기록', sv: 'Rekord' },
   mg_yum: { ca: 'Ñam!', en: 'Yum!', ko: '냠!', sv: 'Mums!' },
   mg_ouch: { ca: 'Ai!', en: 'Ouch!', ko: '아야!', sv: 'Aj!' },
   mg_poop: { ca: 'Caga, Tió!', en: 'Poop, Tió!', ko: '싸라, 티오!', sv: 'Bajsa, Tión!' },
@@ -6456,12 +6460,14 @@ Object.assign(MINI_LV, {
     enzo: [0, 1, 2, 3, 4, 5].map(i => ({ need: 8 + i * 2, v: 210 + i * 16, gap: 1.1 - i * 0.07, bad: 0.25 + i * 0.03, hw: 95, lives: 3 })),
     alexa: [0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ need: 10 + i * 3, v: 240 + i * 17, gap: 1.0 - i * 0.065, bad: 0.3 + i * 0.022, hw: 85, lives: 3 }))
   },
+  _t: 0,
   simon: {
     roma: [3, 4, 5, 6].map((len, i) => ({ len, start: 2, lit: 0.8 - i * 0.04, lives: 5 })),
     enzo: [4, 5, 6, 7, 8, 9].map((len, i) => ({ len, start: 2, lit: 0.55 - i * 0.03, lives: 3 })),
     alexa: [5, 6, 7, 8, 9, 10, 12, 14].map((len, i) => ({ len, start: 3, lit: 0.5 - i * 0.025, lives: 3 }))
   }
 });
+['roma', 'enzo', 'alexa'].forEach(w => { const l = MINI_LV.tio[w], z = l[l.length - 1]; l.push({ need: 1e9, v: z.v, gap: z.gap, bad: z.bad, hw: z.hw, lives: 3, endless: true }); });
 MINI_MAKE.tio = (A, w, r) => new MiniFeed(A, w, r);
 MINI_MAKE.simon = (A, w, r) => new MiniSimon(A, w, r);
 
@@ -6480,9 +6486,9 @@ function miniFood(ctx, A, d, bad) {
 
 class MiniFeed extends MiniBase {
   constructor(A, who, round) {
-    super(A, who); this.round = round; const lv = MINI_LV.tio[who]; this.L = lv[Math.min(round, lv.length - 1)]; this.last = round + 1 >= lv.length;
+    super(A, who); this.round = round; const lv = MINI_LV.tio[who]; this.L = lv[Math.min(round, lv.length - 1)]; this.last = round + 1 >= lv.length; this.L = Object.assign({}, this.L); this.base = Object.assign({}, this.L);
     this.back = this.backBtn(); this.b = { x: 500, y: 330, w: 280, h: 70 };
-    this.tio = new Actor(A.tio, { x: 640, y: 650, s: 0.55, pose: 'happy_talk' }); this.tx = 640; this.tioT = 0;
+    this.tio = new Actor(A.tio, { x: 640, y: 600, s: 0.55, pose: 'happy_talk' }); this.tx = 640; this.tioT = 0;
     this.items = []; this.fl = []; this.gifts = []; this.sp = 1.4; this.got = 0; this.lives = this.L.lives; this.state = 'play'; this.pt = 0; this.hurt = 0; this.chew = 0; this.kid = new Actor(A[who], { x: 190, y: 700, s: 0.85, anim: 'stick_hold' }); this.beat = -1;
   }
   update(dt) {
@@ -6496,42 +6502,45 @@ class MiniFeed extends MiniBase {
       if (pt && pt.y > 120) this.tx += (Math.max(80, Math.min(1200, pt.x)) - this.tx) * Math.min(1, dt * 12);
       this.sp -= dt; if (this.sp <= 0) { this.sp = this.L.gap * (0.8 + Math.random() * 0.4); const bad = Math.random() < this.L.bad, k = (bad ? FOOD_BAD : FOOD_GOOD)[Math.floor(Math.random() * (bad ? FOOD_BAD : FOOD_GOOD).length)]; this.items.push({ x: 90 + Math.random() * 1100, y: -40, vy: this.L.v * (0.9 + Math.random() * 0.25), k, bad, r: Math.random() * 6, vr: (Math.random() - 0.5) * 3 }); }
       const hw = this.L.hw;
-      this.items.forEach(it => { it.y += it.vy * dt; it.r += it.vr * dt; if (!it.done && it.y > 520 && it.y < 640 && Math.abs(it.x - this.tx) < hw) {
+      this.items.forEach(it => { it.y += it.vy * dt; it.r += it.vr * dt; if (!it.done && it.y > 470 && it.y < 590 && Math.abs(it.x - this.tx) < hw) {
         it.done = 1;
         if (it.bad) { this.lives--; this.hurt = 0.6; this.tio.pose('oh_small'); this.tioT = 0.7; this.fl.push({ x: this.tx, y: 480, a: 1, t: T('mg_ouch'), c: '#ff8a7a' }); Sfx.bonk && Sfx.bonk(); }
         else { this.got++; this.chew = 1; this.tio.pose('joy'); this.tioT = 0.3; this.fl.push({ x: this.tx, y: 480, a: 1, t: T('mg_yum'), c: '#ffe28a' }); Sfx.note && Sfx.note(SONG[this.got % SONG.length], 0.25); Sfx.pop && Sfx.pop(); }
       } });
+      this.items.forEach(it => { if (!it.done && !it.bad && it.y > 700) { it.done = 1; this.lives--; this.hurt = 0.4; this.tio.pose('oh_small'); this.tioT = 0.6; this.fl.push({ x: Math.max(100, Math.min(1180, it.x)), y: 640, a: 1, t: T('mg_miss'), c: '#ff8a7a' }); Sfx.bonk && Sfx.bonk(); } });
+      if (this.L.endless) { const lv = Math.floor(this.got / 5); this.L.v = this.base.v * (1 + 0.05 * lv); this.L.gap = Math.max(0.4, this.base.gap * (1 - 0.04 * lv)); }
       this.items = this.items.filter(it => !it.done && it.y < 760);
-      if (this.lives <= 0) { this.state = 'lose'; this.tio.pose('oh_small'); this.kid.play('worried'); }
-      else if (this.got >= this.L.need) { this.state = 'poop'; this.pt = 0; this.tio.pose('joy'); this.items = []; this.kid.play('stick_windup'); }
+      if (this.lives <= 0) { if (this.L.endless) { this.state = 'poop'; this.pt = 0; this.kanim = null; this.items = []; this.kid.play('stick_windup'); this.tio.pose('joy'); try { const k = 'mgBest_tio_' + this.who; this.rec = Math.max(+localStorage.getItem(k) || 0, this.got); localStorage.setItem(k, this.rec); } catch (e) { this.rec = this.got; } } else { this.state = 'lose'; this.tio.pose('oh_small'); this.kid.play('worried'); } }
+      else if (this.got >= this.L.need) { this.state = 'poop'; this.pt = 0; this.kanim = null; this.kid.play('stick_hold'); this.tio.pose('joy'); this.items = []; this.kid.play('stick_windup'); }
     } else if (this.state === 'poop') {
-      this.pt += dt; this.tx += (440 - this.tx) * Math.min(1, dt * 4); const bt = Math.floor(this.pt / 0.65); if (bt !== this.beat && this.pt > 0.5) { this.beat = bt; this.kid.anim = null; this.kid.play('stick_swing'); Sfx.thud && Sfx.thud(); }
-      const total = this.last ? 4.5 : 2.6;
-      const cnt = this.last ? 14 : 10, want = Math.min(cnt, Math.floor((this.pt - 0.8) / 0.2) + 1); while (this.pt > 0.8 && (this.given = this.given || 0) < want) { this.given++; this.gifts.push({ x: this.tx + 70, y: 600, vx: 200 + Math.random() * 520, vy: -520 - Math.random() * 480, r: Math.random() * 6, vr: (Math.random() - 0.5) * 8, c: PRES[Math.floor(Math.random() * 6)], s: 65 + Math.random() * 35 }); Sfx.pop && Sfx.pop(); Sfx.note && Sfx.note(SONG[this.given % SONG.length], 0.2); }
-      if (this.pt > total) { this.state = 'win'; this.kid.anim = null; this.kid.play('celebrate'); this.confetti(this.last ? 140 : 60); Sfx.twinkle && Sfx.twinkle(); }
+      this.pt += dt; this.tx += (360 - this.tx) * Math.min(1, dt * 4); const total = 3.6, cnt = this.L.endless ? Math.min(20, 4 + Math.floor(this.got / 2)) : 10, cyc = (this.pt - 0.3) / 1.0, ci = Math.floor(cyc), ph = cyc - ci;
+      if (this.pt > 0.3 && ci < 3) { const an = ph < 0.45 ? 'stick_windup' : ph < 0.58 ? 'stick_swing' : ph < 0.8 ? 'stick_hit' : 'stick_follow'; if (this.kanim !== an) { this.kanim = an; this.kid.anim = null; this.kid.play(an);
+        if (an === 'stick_hit') { Sfx.thud && Sfx.thud(); Sfx.bonk && Sfx.bonk(); this.hurt = 0.35; this.tio.pose('oh_small'); this.tioT = 0.4; const nb = Math.round(cnt / 3) + (ci === 2 ? cnt - 3 * Math.round(cnt / 3) : 0); for (let k = 0; k < nb; k++) { this.gifts.push({ x: this.tx + 70, y: 560, vx: 200 + Math.random() * 520, vy: -520 - Math.random() * 480, r: Math.random() * 6, vr: (Math.random() - 0.5) * 8, c: PRES[Math.floor(Math.random() * 6)], s: 65 + Math.random() * 35 }); } Sfx.pop && Sfx.pop(); } } }
+      if (this.pt > total) { this.state = this.L.endless ? 'score' : 'win'; this.kid.anim = null; this.kid.play('celebrate'); this.confetti(this.L.endless ? 100 : 60); Sfx.twinkle && Sfx.twinkle(); }
     }
   }
   tap(x, y) {
     if (this.muteTap(x, y)) return;
     if (this.hit(this.back, x, y)) return this.go(new MiniGames(this.A, this.who));
     if (this.state === 'win' && this.hit(this.b, x, y)) return this.go(miniNext(this.A, this.who, 'tio', this.round));
-    if (this.state === 'lose' && this.hit(this.b, x, y)) return this.go(new MiniFeed(this.A, this.who, this.round));
+    if ((this.state === 'lose' || this.state === 'score') && this.hit(this.b, x, y)) return this.go(new MiniFeed(this.A, this.who, this.round));
     if (Game.touch || (Game.hover && Game.hover.touch)) this.tx = Math.max(80, Math.min(1200, x));
   }
   draw(ctx) {
     this.bg(ctx); ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(0, 690, 1280, 30);
-    this.txt(ctx, T('mg_level') + ' ' + (this.round + 1) + ' / ' + MINI_LV.tio[this.who].length, 640, 40, 40, 500);
-    const fw = 300, fx = 940; ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(fx, 90, fw, 22); ctx.fillStyle = '#ffd36a'; ctx.fillRect(fx, 90, fw * Math.min(1, this.got / this.L.need), 22); ctx.strokeStyle = '#fff3da'; ctx.lineWidth = 3; ctx.strokeRect(fx, 90, fw, 22);
+    this.txt(ctx, T('mg_level') + ' ' + (this.L.endless ? '∞' : (this.round + 1) + ' / ' + (MINI_LV.tio[this.who].length - 1)), 640, 40, 40, 500);
+    const fw = 300, fx = 940; if (this.L.endless) this.txt(ctx, String(this.got), 1090, 105, 64, 300, '#ffe28a'); else { ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(fx, 90, fw, 22); ctx.fillStyle = '#ffd36a'; ctx.fillRect(fx, 90, fw * Math.min(1, this.got / this.L.need), 22); ctx.strokeStyle = '#fff3da'; ctx.lineWidth = 3; ctx.strokeRect(fx, 90, fw, 22); }
     for (let i = 0; i < this.L.lives; i++) miniHeart(ctx, 960 + i * 38, 150, 0.9, i < this.lives ? '#e5573a' : 'rgba(255,255,255,.18)');
     this.kid.draw(ctx);
     this.gifts.forEach(g => miniPresent(ctx, this.A, g.c, g.x, g.y - g.s / 2, g.s, g.r * 0.15));
     this.items.forEach(it => { ctx.save(); ctx.translate(it.x, it.y); ctx.rotate(it.bad ? Math.sin(this.t * 8 + it.r) * 0.35 : it.r); ctx.scale(1.3, 1.3); miniFood(ctx, this.A, it.k, it.bad); ctx.restore(); });
     const grow = 1 + 0.18 * Math.min(1, this.got / this.L.need) + this.chew * 0.06; this.tio.x = this.tx + (this.hurt > 0 ? Math.sin(this.t * 50) * 9 : 0) + (this.state === 'poop' ? Math.sin(this.t * 45) * 7 : 0); this.tio.s = 0.55 * grow; this.tio.draw(ctx);
-    if (this.state === 'play' && this.hurt <= 0) { ctx.strokeStyle = 'rgba(255,226,138,.35)'; ctx.lineWidth = 4; ctx.setLineDash([10, 10]); ctx.beginPath(); ctx.moveTo(this.tx - this.L.hw, 640); ctx.lineTo(this.tx + this.L.hw, 640); ctx.stroke(); ctx.setLineDash([]); }
+    if (this.state === 'play' && this.hurt <= 0) { ctx.strokeStyle = 'rgba(255,226,138,.35)'; ctx.lineWidth = 4; ctx.setLineDash([10, 10]); ctx.beginPath(); ctx.moveTo(this.tx - this.L.hw, 590); ctx.lineTo(this.tx + this.L.hw, 590); ctx.stroke(); ctx.setLineDash([]); }
     this.fl.forEach(f => { ctx.globalAlpha = Math.max(0, f.a); this.txt(ctx, f.t, f.x, f.y, 36, 300, f.c); ctx.globalAlpha = 1; });
-    if (this.t < 4 && this.state === 'play') this.txt(ctx, T('mg_feedhint'), 640, 250, 30, 1000);
+    if (this.t < 4 && this.state === 'play') this.txt(ctx, T(this.L.endless ? 'mg_endhint' : 'mg_feedhint'), 640, 250, 28, 1100);
     if (this.state === 'poop') this.txt(ctx, T('mg_poop'), 640, 220, 70 + Math.sin(this.t * 10) * 6, 900, '#ffe28a');
     if (this.state === 'win') { this.txt(ctx, T('mg_great'), 640, 220, 64, 800, '#ffe28a'); this.btn(ctx, this.b, (this.last ? T('mg_next') : T('mg_next')) + ' ›', ['#4aa874', '#1f6444'], 28); }
+    if (this.state === 'score') { this.txt(ctx, T('mg_ate') + ': ' + this.got, 640, 190, 62, 900, '#ffe28a'); this.txt(ctx, T('mg_rec') + ': ' + (this.rec || this.got), 640, 262, 40, 600); this.btn(ctx, this.b, T('mg_again'), ['#ffd36a', '#e9a21e'], 28); }
     if (this.state === 'lose') { this.txt(ctx, T('mg_retry'), 640, 220, 60, 900, '#ffe28a'); this.btn(ctx, this.b, T('mg_again'), ['#ffd36a', '#e9a21e'], 28); }
     this.btn(ctx, this.back, '‹ ' + T('mn_menu'), ['#ffd36a', '#e9a21e'], 24); this.drawFx(ctx);
   }
