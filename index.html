@@ -5935,7 +5935,7 @@ Object.assign(STR, {
   mg_pick: { ca: 'Tria un minijoc', en: 'Pick a mini game', ko: '미니 게임을 고르세요', sv: 'Välj ett minispel' },
   mg_puzzle: { ca: 'Puzle de fotos', en: 'Photo puzzle', ko: '사진 퍼즐', sv: 'Fotopussel' },
   mg_memory: { ca: 'Memory de fotos', en: 'Photo memory', ko: '사진 짝 맞추기', sv: 'Fotomemory' },
-  mg_bots: { ca: 'Carrera de bots', en: 'Boat race', ko: '보트 경주', sv: 'Båtrace' },
+  mg_bots: { ca: 'Memory Trip Kart', en: 'Memory Trip Kart', ko: 'Memory Trip Kart', sv: 'Memory Trip Kart' },
   mg_tio: { ca: 'Tió caga torró', en: 'Tió poops treats', ko: '티오 선물 쏟기', sv: 'Tión bajsar godis' },
   mg_map: { ca: 'Mapa', en: 'Map', ko: '지도', sv: 'Karta' },
   mg_quiz: { ca: 'Qui és qui?', en: 'Who is who?', ko: '누구일까요?', sv: 'Vem är vem?' },
@@ -6186,16 +6186,23 @@ class MiniBoatPick extends MiniBase {
   }
   async start(w) {
     if (this.busy) return; this.busy = 1; const A = this.A, who = this.who;
-    try { await (w === 's' ? s1Load(A, who) : s2Load(A, who)); } catch (e) { this.busy = 0; return; }
+    const others = ['alexa', 'enzo', 'roma'].filter(k => k !== who);
+    try {
+      await (w === 's' ? s1Load(A, who) : s2Load(A, who));
+      for (const id of others) { const k = id + '_travel'; if (!A[k]) A[k] = new Atlas(await Game.loadImage(Game.src(k + '.webp')), await Game.loadJSON(k + '.json')); }
+    } catch (e) { this.busy = 0; return; }
     const Cls = w === 's' ? StockholmRace : AndorraRace, t0 = performance.now();
     const race = new Cls(A, who, () => {
       const pt = race.finT !== undefined ? race.finT - race.rs : (race.t - (race.rs || 0));
       const rank = 1 + race.bots.filter(b => (b.finT !== undefined ? b.finT - race.rs : race.t - race.rs + (race.finishPos - b.pos) / b.v) < pt).length;
       this.go(new MiniRaceEnd(A, who, w, race.got, race.total, pt, rank));
     });
-    race.say = () => {}; race.dialog = null; race.rs = undefined; race.bots = ['alexa', 'enzo', 'roma'].filter(k => k !== who).map((id, i) => ({ id, pos: 0, k: { roma: 0.72, enzo: 0.8, alexa: 0.88 }[id], v: 0 }));
+    race.say = () => {}; race.dialog = null; race.rs = undefined; race.cd = 3.9; race.bots = others.map((id, i) => ({ id, pos: 0, lane: i ? 0.24 : -0.24, k: { roma: 0.72, enzo: 0.8, alexa: 0.88 }[id], v: 0, a: new Actor(A[id + '_travel'], { anim: w === 's' ? 'boat_ride' : 'ski_ride', s: 0.9 }) }));
     const maxV = w === 's' ? S1.maxV : S2E.maxV, uU = race.update.bind(race), dD = race.draw.bind(race);
+    const SS = w === 's' ? S1 : S2E;
     race.update = dt => {
+      race.bots.forEach(b => b.a.update(dt));
+      if (race.cd > 0) { race.cd -= dt; race.t += dt; if (race.fadeDir) race.fade = Math.max(0, race.fade - dt * 1.6); race.kid.update && race.kid.update(dt); if (race.cd > 2.9 || race.cd > 1.9 || race.cd > 0.9) { if (Math.floor(race.cd) !== race.lastN) { race.lastN = Math.floor(race.cd); Sfx.note && Sfx.note(race.cd > 0.9 ? 440 : 660, 0.25); } } return; }
       uU(dt);
       if (race.state === 'race') {
         if (race.rs === undefined) race.rs = race.t;
@@ -6205,7 +6212,11 @@ class MiniBoatPick extends MiniBase {
     };
     race.draw = ctx => {
       dD(ctx);
-      if (race.state === 'count' && race.rs === undefined) return;
+      race.bots.map(b => ({ b, z: SS.boatZ + b.pos - race.pos })).filter(o => o.z > 150 && o.z < 4200).sort((x, y) => y.z - x.z).forEach(({ b, z }) => {
+        const k = SS.boatZ / z, pj = race.proj(b.lane * SS.roadW, z, race.px * SS.roadW, 1); b.a.x = pj.x; b.a.y = SS.hz + (655 - SS.hz) * k + Math.sin(race.t * 5 + b.lane * 9) * 3 * k; b.a.s = 0.9 * k; b.a.rot = Math.sin(race.t * 1.3 + b.lane * 7) * 0.04; b.a.draw(ctx);
+      });
+      if (race.cd > 0) { const n = Math.ceil(race.cd - 0.9); if (n >= 1) { const fr = (race.cd - 0.9) % 1; ctx.save(); ctx.globalAlpha = Math.min(1, 0.4 + fr); ctx.translate(640, 330); ctx.scale(1 + (1 - fr) * 0.25, 1 + (1 - fr) * 0.25); ctx.font = '800 190px ' + TITLE_FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 18; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(30,12,4,.9)'; ctx.fillStyle = '#ffe28a'; ctx.strokeText(String(n), 0, 0); ctx.fillText(String(n), 0, 0); ctx.restore(); } }
+      if (race.cd > 0 || (race.state === 'count' && race.rs === undefined)) return;
       const bx = 330, bw = 560, y = 104; ctx.fillStyle = 'rgba(255,243,218,.75)'; ctx.fillRect(bx, y - 3, bw, 6);
       const all = race.bots.map(b => ({ id: b.id, f: Math.min(1, b.pos / race.finishPos) })).concat([{ id: who, f: Math.min(1, race.pos / race.finishPos), me: 1 }]);
       all.forEach(r => { const x = bx + r.f * bw; ctx.strokeStyle = r.me ? '#ffd36a' : '#fff3da'; ctx.lineWidth = r.me ? 6 : 4; ctx.beginPath(); ctx.arc(x, y, r.me ? 25 : 21, 0, 6.3); ctx.stroke(); TreeCard.prototype.portrait.call(race, ctx, r.id, x, y, r.me ? 22 : 18, 'idle_01', false); });
