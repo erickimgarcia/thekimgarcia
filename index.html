@@ -6140,6 +6140,8 @@ Object.assign(STR, {
   mg_rank1: { ca: 'Has quedat 1r! Has guanyat!', en: 'You finished 1st! You won!', ko: '1등이에요! 이겼어요!', sv: 'Du kom på 1:a plats! Du vann!' },
   mg_rank2: { ca: 'Has quedat 2n. Gairebé!', en: 'You finished 2nd. So close!', ko: '2등이에요. 아깝다!', sv: 'Du kom tvåa. Nästan!' },
   mg_rank3: { ca: 'Has quedat 3r. Torna-ho a provar!', en: 'You finished 3rd. Try again!', ko: '3등이에요. 다시 해봐요!', sv: 'Du kom trea. Försök igen!' },
+  mg_loading: { ca: 'Carregant…', en: 'Loading…', ko: '불러오는 중…', sv: 'Laddar…' },
+  mg_loaderr: { ca: 'No s\'ha pogut carregar:', en: 'Could not load:', ko: '불러올 수 없어요:', sv: 'Kunde inte laddas:' },
   mg_pickrace: { ca: 'Tria la cursa', en: 'Pick a race', ko: '경주를 고르세요', sv: 'Välj race' },
   mg_time: { ca: 'Temps', en: 'Time', ko: '시간', sv: 'Tid' },
   mg_bubbles: { ca: 'Bombolles', en: 'Bubbles', ko: '방울', sv: 'Bubblor' },
@@ -6176,6 +6178,13 @@ const MINI_MAKE = {
   quiz: (A, w, r) => new MiniQuiz(A, w, r), map: (A, w, r) => new MiniMap(A, w, r), order: (A, w, r) => new MiniOrder(A, w, r)
 };
 /* ---------- boat race ---------- */
+function botX(race, SS, z, lane) {   // screen x of something on the road at distance z, following the curves
+  const N = race.segs.length, base = Math.floor(race.pos / SS.seg), bp = (race.pos % SS.seg) / SS.seg, nb = Math.floor(z / SS.seg + bp);
+  let x = 0, dx = -race.segs[Math.min(N - 1, base)].c * bp;
+  for (let n = 0; n < nb; n++) { const sg = race.segs[base + n]; if (!sg) break; x += dx; dx += sg.c; }
+  const sb = race.segs[Math.min(N - 1, base + nb)] || { w: 1 }, bs = race.segs[Math.min(N - 1, Math.floor((race.pos + SS.boatZ) / SS.seg))];
+  return race.proj(lane * SS.roadW * sb.w, z, race.px * SS.roadW * bs.w - x, 1).x;
+}
 class MiniBoatPick extends MiniBase {
   constructor(A, who) { super(A, who); this.back = this.backBtn(); this.cards = [{ id: 's', k: 'mg_stockholm', x: 190, y: 230, w: 400, h: 280, c: ['#7fc8f0', '#3c8fc4'] }, { id: 'a', k: 'mg_andorra', x: 690, y: 230, w: 400, h: 280, c: ['#f4f1e8', '#b9c7d6'] }]; }
   update(dt) { this.upd(dt); }
@@ -6185,19 +6194,19 @@ class MiniBoatPick extends MiniBase {
     const c = this.cards.find(c => this.hit(c, x, y)); if (c) this.start(c.id);
   }
   async start(w) {
-    if (this.busy) return; this.busy = 1; const A = this.A, who = this.who;
+    if (this.busy) return; this.busy = 1; this.err = ''; const A = this.A, who = this.who;
     const others = ['alexa', 'enzo', 'roma'].filter(k => k !== who);
     try {
       await (w === 's' ? s1Load(A, who) : s2Load(A, who));
       for (const id of others) { const k = id + '_travel'; if (!A[k]) A[k] = new Atlas(await Game.loadImage(Game.src(k + '.webp')), await Game.loadJSON(k + '.json')); }
-    } catch (e) { this.busy = 0; return; }
+    } catch (e) { this.busy = 0; this.err = String((e && (e.message || (e.target && e.target.src))) || e).slice(-80); return; }
     const Cls = w === 's' ? StockholmRace : AndorraRace, t0 = performance.now();
     const race = new Cls(A, who, () => {
       const pt = race.finT !== undefined ? race.finT - race.rs : (race.t - (race.rs || 0));
       const rank = 1 + race.bots.filter(b => (b.finT !== undefined ? b.finT - race.rs : race.t - race.rs + (race.finishPos - b.pos) / b.v) < pt).length;
       this.go(new MiniRaceEnd(A, who, w, race.got, race.total, pt, rank));
     });
-    race.say = () => {}; race.dialog = null; race.rs = undefined; race.cd = 3.9; race.bots = others.map((id, i) => ({ id, pos: 0, lane: i ? 0.24 : -0.24, k: { roma: 0.72, enzo: 0.8, alexa: 0.88 }[id], v: 0, a: new Actor(A[id + '_travel'], { anim: w === 's' ? 'boat_ride' : 'ski_ride', s: 0.9 }) }));
+    race.say = () => {}; race.dialog = null; race.rs = undefined; race.cd = 3.9; race.bots = others.map((id, i) => ({ id, pos: 0, lane: i ? 0.24 : -0.24, tl: 1 + i, tlane: 0, stun: 0, mt: 8 + i * 5, k: { roma: 0.9, enzo: 0.95, alexa: 1.0 }[id], v: 0, a: new Actor(A[id + '_travel'], { anim: w === 's' ? 'boat_ride' : 'ski_ride', s: 0.9 }) }));
     const maxV = w === 's' ? S1.maxV : S2E.maxV, uU = race.update.bind(race), dD = race.draw.bind(race);
     const SS = w === 's' ? S1 : S2E;
     race.update = dt => {
@@ -6206,14 +6215,31 @@ class MiniBoatPick extends MiniBase {
       uU(dt);
       if (race.state === 'race') {
         if (race.rs === undefined) race.rs = race.t;
-        race.bots.forEach((b, i) => { b.v = maxV * b.k * (1 + 0.1 * Math.sin(race.t * 0.6 + i * 2)); if (b.finT === undefined) { b.pos += b.v * dt; if (b.pos >= race.finishPos) b.finT = race.t; } });
+        race.bots.forEach((b, i) => {
+          if (b.finT !== undefined) return;
+          const d = b.pos - race.pos; let k = b.k; if (d > 2600) k *= 0.8; else if (d < -250) k *= 1.3;
+          k = Math.min(k, 1.02); b.mt -= dt; if (b.mt <= 0) { b.mt = 12 + Math.random() * 12; b.stun = Math.max(b.stun, 0.9); }   // now and then a bot makes a mistake if (b.stun > 0) { b.stun -= dt; k *= 0.45; }
+          b.v = maxV * k * (1 + 0.06 * Math.sin(race.t * 0.6 + i * 2)); b.pos += b.v * dt;
+          if (b.pos < race.pos - 110 && race.finT === undefined) b.pos = race.pos - 110;   // never lose sight of the pack
+          b.tl -= dt; if (b.tl <= 0) { b.tl = 1.6 + Math.random() * 2.2; b.tlane = Math.random() * 1.3 - 0.65; }
+          b.lane += Math.max(-1, Math.min(1, (b.tlane - b.lane) * 2)) * 0.4 * dt; b.lane = Math.max(-0.85, Math.min(0.85, b.lane));
+          if (b.pos >= race.finishPos) b.finT = race.t;
+        });
+        const hitP = (a, b, la, lb, pa, pb, fn) => { if (Math.abs(pa - pb) < 230 && Math.abs(la - lb) < 0.17 && (!race.cdn || race.t - (race.cdn[fn] || -9) > 0.9)) { (race.cdn = race.cdn || {})[fn] = race.t; return (la === lb ? (Math.random() < 0.5 ? 1 : -1) : Math.sign(la - lb)); } return 0; };
+        const bs2 = race.bots;
+        bs2.forEach((b, i) => {
+          if (b.finT !== undefined) return;
+          const sg = hitP(0, 0, b.lane, race.px, b.pos, race.pos, 'p' + i);   // bot against the player
+          if (sg) { b.lane = Math.max(-0.85, Math.min(0.85, b.lane + sg * 0.25)); b.stun = 0.7; race.px = Math.max(-1, Math.min(1, race.px - sg * 0.18)); race.bump(); race.v *= 0.85; }
+          for (let j = i + 1; j < bs2.length; j++) { const c = bs2[j]; if (c.finT !== undefined) continue; const g2 = hitP(0, 0, b.lane, c.lane, b.pos, c.pos, 'b' + i + j); if (g2) { b.lane = Math.max(-0.85, Math.min(0.85, b.lane + g2 * 0.25)); c.lane = Math.max(-0.85, Math.min(0.85, c.lane - g2 * 0.25)); (b.pos < c.pos ? b : c).stun = 0.7; (b.pos < c.pos ? c : b).stun = 0.3; Sfx.thud && Math.abs(b.pos - race.pos) < 1500 && Sfx.thud(); } }
+        });
       }
       if (race.finT === undefined && race.pos >= race.finishPos && race.rs !== undefined) race.finT = race.t;
     };
     race.draw = ctx => {
       dD(ctx);
       race.bots.map(b => ({ b, z: SS.boatZ + b.pos - race.pos })).filter(o => o.z > 150 && o.z < 4200).sort((x, y) => y.z - x.z).forEach(({ b, z }) => {
-        const k = SS.boatZ / z, pj = race.proj(b.lane * SS.roadW, z, race.px * SS.roadW, 1); b.a.x = pj.x; b.a.y = SS.hz + (655 - SS.hz) * k + Math.sin(race.t * 5 + b.lane * 9) * 3 * k; b.a.s = 0.9 * k; b.a.rot = Math.sin(race.t * 1.3 + b.lane * 7) * 0.04; b.a.draw(ctx);
+        const k = SS.boatZ / z; b.a.x = botX(race, SS, z, b.lane); b.a.y = SS.hz + (655 - SS.hz) * k + Math.sin(race.t * 5 + b.lane * 9) * 3 * k - (b.stun > 0 ? Math.abs(Math.sin(b.stun * 14)) * 22 * k : 0); b.a.s = 0.9 * k; b.a.rot = b.stun > 0 ? Math.sin(b.stun * 22) * 0.35 : Math.sin(race.t * 1.3 + b.lane * 7) * 0.04; b.a.draw(ctx);
       });
       if (race.cd > 0) { const n = Math.ceil(race.cd - 0.9); if (n >= 1) { const fr = (race.cd - 0.9) % 1; ctx.save(); ctx.globalAlpha = Math.min(1, 0.4 + fr); ctx.translate(640, 330); ctx.scale(1 + (1 - fr) * 0.25, 1 + (1 - fr) * 0.25); ctx.font = '800 190px ' + TITLE_FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 18; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(30,12,4,.9)'; ctx.fillStyle = '#ffe28a'; ctx.strokeText(String(n), 0, 0); ctx.fillText(String(n), 0, 0); ctx.restore(); } }
       if (race.cd > 0 || (race.state === 'count' && race.rs === undefined)) return;
@@ -6225,7 +6251,9 @@ class MiniBoatPick extends MiniBase {
   }
   draw(ctx) {
     this.bg(ctx); this.txt(ctx, T('mg_pickrace'), 640, 110, 58, 900);
-    this.cards.forEach((c, i) => { this.btn(ctx, c, T(c.k), c.c, 46); }); this.btn(ctx, this.back, '‹ ' + T('mn_menu'), ['#ffd36a', '#e9a21e'], 24); this.drawFx(ctx);
+    this.cards.forEach((c, i) => { this.btn(ctx, c, T(c.k), c.c, 46); });
+    if (this.busy && !this.err) this.txt(ctx, T('mg_loading'), 640, 600, 40, 800, '#ffe28a');
+    if (this.err) { this.txt(ctx, T('mg_loaderr'), 640, 590, 30, 1100, '#ff9a8a'); this.txt(ctx, this.err, 640, 640, 22, 1200, '#ffd9d0'); } this.btn(ctx, this.back, '‹ ' + T('mn_menu'), ['#ffd36a', '#e9a21e'], 24); this.drawFx(ctx);
   }
 }
 class MiniRaceEnd extends MiniBase {
