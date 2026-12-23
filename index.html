@@ -4744,7 +4744,7 @@ class StockholmRace {
     const w = S1_W[t] * U / (t === 'bridge_c' ? 1 : 1), h = im.height * w / im.width;
     if (X + w / 2 < -20 || X - w / 2 > 1300) return;
     const dy = (sp.dy || 0) * U; if (dy) { ctx.fillStyle = '#d3c6a2'; ctx.fillRect(X - w / 2, y - dy - 2, w, dy + 2); } ctx.drawImage(im, X - w / 2, y - h - dy, w, h);
-    if (t === 'arrival_pier' && (this.state === 'arrive' || p.U > 0.2)) { this.geo.x = X - w * 0.22; this.geo.y = y - h * 0.4; this.geo.s = Math.max(0.03, 1.1 * U); if (this.state === 'arrive') { const g = this.geo; g.y -= Math.abs(Math.sin(this.t * 6)) * 34 * U; g.x += Math.sin(this.t * 3) * 10 * U; } this.geo.draw(ctx); }
+    if (t === 'arrival_pier' && (this.state === 'arrive' || p.U > 0.2)) { this.geo.x = X - w * 0.22; this.geo.y = y - h * 0.4; this.geo.s = Math.max(0.03, 1.1 * U); if (this.state === 'arrive') { const g = this.geo; g.y -= Math.abs(Math.sin(this.t * 6)) * 34 * U; g.x += Math.sin(this.t * 3) * 10 * U; } this.geo.draw(ctx); if (this.extra) this.extra.forEach((e, i) => { const a = e.a, g = this.geo; a.pose(this.state === 'arrive' ? (Math.floor(this.t * 2.8 + i * 0.7) % 2 ? 'react_happy' : 'cheer') : 'stand'); a.x = g.x + e.dx * w * 0.5 * (g.s / 1.1 / Math.max(U, 0.001) || 0) * 0 + e.dx * g.s * 150; a.y = g.y + e.dy * g.s * 40 + (this.state === 'arrive' ? -Math.abs(Math.sin(this.t * (5 + i * 0.4) + i)) * 26 * U : 0); a.s = g.s * e.s; a.draw(ctx); }); }
   }
   orb(ctx, x, y, r, a) {   // light, almost neon blue memory bubble
     ctx.save(); ctx.globalAlpha = a; const g = ctx.createRadialGradient(x, y, r * 0.2, x, y, r * 2.2); g.addColorStop(0, 'rgba(140,245,255,.55)'); g.addColorStop(1, 'rgba(140,245,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 2.2, 0, 6.3); ctx.fill();
@@ -6206,6 +6206,7 @@ class MiniBoatPick extends MiniBase {
       const rank = 1 + race.bots.filter(b => (b.finT !== undefined ? b.finT - race.rs : race.t - race.rs + (race.finishPos - b.pos) / b.v) < pt).length;
       this.go(new MiniRaceEnd(A, who, w, race.got, race.total, pt, rank));
     });
+    if (w === 's') race.extra = [['mireia', 1, 0.2, 0.9], ['mami', 2, 0.1, 0.9], ['harabogi', -1, 0.1, 0.9], ['eric', -2, 0.2, 0.9], ['tio', 3, 0.3, 0.6]].filter(e => A[e[0]]).map(e => ({ a: new Actor(A[e[0]], { s: 0.5 }), dx: e[1], dy: e[2], s: e[3] }));
     race.say = () => {}; race.dialog = null; race.rs = undefined; race.cd = 3.9; race.bots = others.map((id, i) => ({ id, pos: 0, lane: i ? 0.24 : -0.24, tl: 1 + i, tlane: 0, stun: 0, mt: 8 + i * 5, bias: { roma: -150, enzo: 250, alexa: 600 }[id], mist: 0, v: 0, a: new Actor(A[id + '_travel'], { anim: w === 's' ? 'boat_ride' : 'ski_ride', s: 0.9 }) }));
     const maxV = w === 's' ? S1.maxV : S2E.maxV, uU = race.update.bind(race), dD = race.draw.bind(race);
     const SS = w === 's' ? S1 : S2E;
@@ -6222,7 +6223,9 @@ class MiniBoatPick extends MiniBase {
           let v = pv + (tgt - d) * 0.9; if (d > 3200) v *= 0.6; v = Math.max(0.55 * maxV, Math.min(1.04 * maxV, v));
           b.mt -= dt; if (b.mt <= 0) { b.mt = 14 + Math.random() * 12; b.mist = 0.9; } if (b.mist > 0) { b.mist -= dt; v *= 0.45; }
           if (b.stun > 0) { b.stun -= dt; v *= 0.8; }
-          b.v = v; b.pos += v * dt; if (b.pos < race.pos - 20 && race.finT === undefined) b.pos = race.pos - 20;
+          b.v = v; b.pos += v * dt;
+          { const SOL = w === 's' ? S1_SOLID : S2_SOLID, bi = Math.floor((b.pos + SS.boatZ) / SS.seg);   // bots crash into islands, rocks and trees like you do
+            for (let n = bi - 2; n <= bi + 1; n++) { const sg = race.segs[n]; if (!sg) continue; sg.sp.forEach(sp => { const r = SOL[sp.t]; if (r) { const dd = b.lane - sp.o; if (Math.abs(dd) < r) { b.lane = sp.o + (dd >= 0 ? 1 : -1) * r; b.stun = Math.max(b.stun, 0.5); b.pos -= v * dt * 0.5; if (Math.abs(b.pos - race.pos) < 1800 && (!b.thT || race.t - b.thT > 0.6)) { b.thT = race.t; Sfx.thud(); } } } }); } } if (b.pos < race.pos - 20 && race.finT === undefined) b.pos = race.pos - 20;
           b.tl -= dt; if (b.tl <= 0) { b.tl = 1.6 + Math.random() * 2.2; b.tlane = Math.random() * 1.3 - 0.65; }
           b.lv = (b.lv || 0) * Math.pow(0.04, dt); b.lane += (Math.max(-1, Math.min(1, (b.tlane - b.lane) * 2)) * 0.4 + b.lv) * dt; b.lane = Math.max(-0.85, Math.min(0.85, b.lane));
           if (b.pos >= race.finishPos) b.finT = race.t;
@@ -6275,14 +6278,16 @@ class MiniRaceEnd extends MiniBase {
     const key = 'mgBest_' + w; let best = null; try { best = parseFloat(localStorage.getItem(key)); } catch (e) {}
     this.rec = !(best > 0) || secs < best; this.best = this.rec ? secs : best; if (this.rec) try { localStorage.setItem(key, String(secs)); } catch (e) {}
     this.confetti(80); Sfx.twinkle && Sfx.twinkle();
+    this.fam = [['mami', 75], ['harabogi', 185], ['tio', 295], ['georgina', 985], ['mireia', 1095], ['eric', 1205]].filter(f => A[f[0]]).map(([id, x], i) => { const a = new Actor(A[id], { x, y: 705, s: id === 'tio' ? 0.5 : 0.62 }); a.pose(id === 'tio' ? 'joy' : 'cheer'); a.id = id; a.i = i; return a; });
   }
-  update(dt) { this.upd(dt); }
+  update(dt) { this.upd(dt); this.fam.forEach(a => { a.update && a.update(dt); if (a.id !== 'tio') a.pose(Math.floor(this.t * 2.8 + a.i * 0.7) % 2 ? 'react_happy' : 'cheer'); }); }
   tap(x, y) { if (this.muteTap(x, y)) return; if (this.hit(this.b1, x, y)) return this.go(new MiniBoatPick(this.A, this.who)); if (this.hit(this.b2, x, y)) this.go(new MiniGames(this.A, this.who)); }
   fmt(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return m + ':' + String(r).padStart(2, '0'); }
   draw(ctx) {
     this.bg(ctx); this.txt(ctx, T('mg_rank' + this.rank), 640, 120, 66, 1000, '#ffe28a');
     this.txt(ctx, T('mg_time') + ': ' + this.fmt(this.secs), 640, 250, 54, 900); this.txt(ctx, T('mg_bubbles') + ': ' + this.got + ' / ' + this.total, 640, 330, 54, 900);
     this.txt(ctx, T('mg_best') + ': ' + this.fmt(this.best) + (this.rec ? ' ★' : ''), 640, 420, 44, 900, this.rec ? '#ffe28a' : '#fff3da');
+    this.fam.forEach(a => a.draw(ctx));
     this.btn(ctx, this.b1, T('mg_again'), ['#4aa874', '#1f6444'], 26); this.btn(ctx, this.b2, T('mn_menu'), ['#ffd36a', '#e9a21e'], 26); this.drawFx(ctx);
   }
 }
